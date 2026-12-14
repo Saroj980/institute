@@ -47,16 +47,24 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
   const meta = isEdit
     ? {
         title: `Edit ${category === 'student' ? 'Student' : category === 'instructor' ? 'Instructor' : 'Staff'} Profile`,
-        backPath: category === 'student' && personId ? `/app/module/students/${personId}` : TITLES[category].backPath,
+        backPath:
+          category === 'student' && personId
+            ? `/app/module/students/${personId}`
+            : category === 'instructor' && personId
+              ? `/app/module/instructors/${personId}`
+              : TITLES[category].backPath,
       }
     : isAdmission
       ? { title: 'New Admission Application (Student Form)', backPath: '/app/module/admissions' }
       : TITLES[category];
 
   const existingPersonQuery = useQuery({
-    queryKey: ['tenant-person-edit', personId],
+    queryKey: ['tenant-person-edit', category, personId],
     enabled: isEdit,
-    queryFn: async () => (await tenantClient.get<{ data: any }>(`/tenant/persons/${personId}/student-360`)).data.data,
+    queryFn: async () => {
+      const endpoint = category === 'student' ? `/tenant/persons/${personId}/student-360` : `/tenant/persons/${personId}`;
+      return (await tenantClient.get<{ data: any }>(endpoint)).data.data;
+    },
   });
 
   const sessionsQuery = useQuery({
@@ -201,6 +209,7 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
         roll_number: vals.roll_number || null,
         designation_type_id: vals.designation_type_id,
         department_type_id: vals.department_type_id,
+        employment_type: vals.employment_type || fMap.employment_type || undefined,
         first_name: firstName,
         last_name: lastName,
         full_name_np: fMap.full_name_np || null,
@@ -238,7 +247,8 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
       queryClient.invalidateQueries({ queryKey: ['tenant-persons'] });
       if (personId) {
         queryClient.invalidateQueries({ queryKey: ['tenant-student-360', personId] });
-        queryClient.invalidateQueries({ queryKey: ['tenant-person-edit', personId] });
+        queryClient.invalidateQueries({ queryKey: ['tenant-instructor-360', personId] });
+        queryClient.invalidateQueries({ queryKey: ['tenant-person-edit', category, personId] });
       }
       navigate(meta.backPath);
     },
@@ -247,10 +257,12 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
 
   useEffect(() => {
     const data = existingPersonQuery.data;
-    if (!isEdit || !data?.person) return;
-    const p = data.person;
+    const p = data?.person || (data?.id ? data : null);
+    if (!isEdit || !p) return;
     const sp = p.student_profile;
-    const enroll = (data.enrollments || [])[0];
+    const ip = p.instructor_profile;
+    const stf = p.staff_profile;
+    const enroll = (data?.enrollments || [])[0];
     const addr = (p.addresses || [])[0];
     const dyn = p.dynamic_fields?.[category] || {};
     const primaryGuardian = (p.guardians || [])[0];
@@ -262,7 +274,10 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
     if (enroll?.batch_id) setSelectedBatchId(Number(enroll.batch_id));
 
     form.setFieldsValue({
-      branch_id: p.branch_id || undefined,
+      branch_id: p.branch_id || ip?.branch_id || stf?.branch_id || undefined,
+      designation_type_id: ip?.designation_type_id || stf?.designation_type_id || undefined,
+      department_type_id: ip?.department_type_id || stf?.department_type_id || undefined,
+      employment_type: ip?.employment_type || stf?.employment_type || 'full_time',
       program_id: enroll?.program_id || undefined,
       intake_id: enroll?.intake_id || undefined,
       batch_id: enroll?.batch_id || undefined,
@@ -287,6 +302,7 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
         date_of_birth: p.dob_ad || p.dob_bs ? { ad: p.dob_ad || undefined, bs: p.dob_bs || undefined } : undefined,
         mobile_number: p.primary_phone || '',
         email: p.primary_email || '',
+        employment_type: ip?.employment_type || stf?.employment_type || dyn.employment_type || undefined,
         iemis_number: sp?.iemis_id || '',
         citizenship_number: p.citizenship_number || '',
         guardian_name: primaryGuardian?.full_name_en || '',
@@ -417,7 +433,7 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
       fieldNames:
         category === 'student' || isAdmission
           ? ['branch_id', 'program_id', 'batch_id', 'section_id']
-          : ['branch_id', 'designation_type_id', 'department_type_id'],
+          : ['branch_id', 'designation_type_id', 'department_type_id', 'employment_type'],
       cardTitle:
         category === 'student' || isAdmission
           ? 'Program, Batch & Shift Assignment'
@@ -556,6 +572,18 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
                   />
                 </Form.Item>
               </Col>
+              <Col xs={24} md={8}>
+                <Form.Item name="employment_type" label="Employment Type" initialValue="full_time">
+                  <Select
+                    placeholder="Select employment type"
+                    options={[
+                      { value: 'full_time', label: 'Full-Time / Regular' },
+                      { value: 'part_time', label: 'Part-Time (No Time Restriction)' },
+                      { value: 'visiting', label: 'Visiting' },
+                    ]}
+                  />
+                </Form.Item>
+              </Col>
             </>
           )}
         </Row>
@@ -654,19 +682,28 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
             ))}
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-              <Button onClick={() => navigate(meta.backPath)}>Cancel</Button>
+              <Button htmlType="button" onClick={() => navigate(meta.backPath)}>Cancel</Button>
               <Space>
                 {currentStep > 0 && (
-                  <Button icon={<ArrowLeftOutlined />} onClick={() => setCurrentStep((s) => Math.max(0, s - 1))}>
+                  <Button htmlType="button" icon={<ArrowLeftOutlined />} onClick={() => setCurrentStep((s) => Math.max(0, s - 1))}>
                     Previous
                   </Button>
                 )}
                 {!isLastStep ? (
-                  <Button type="primary" onClick={handleNext}>
+                  <Button
+                    key="next-step-btn"
+                    htmlType="button"
+                    type="primary"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      void handleNext();
+                    }}
+                  >
                     Next <ArrowRightOutlined />
                   </Button>
                 ) : (
-                  <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={createMutation.isPending}>
+                  <Button key="submit-form-btn" type="primary" htmlType="submit" icon={<SaveOutlined />} loading={createMutation.isPending}>
                     {isEdit ? 'Save Changes' : 'Save & Register'}
                   </Button>
                 )}

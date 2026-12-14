@@ -49,6 +49,11 @@ export const TenantPersonsPage: React.FC<Props> = ({ defaultCategory = 'student'
   const queryClient = useQueryClient();
   const [category, setCategory] = useState<'student' | 'instructor' | 'staff'>(defaultCategory);
   const [search, setSearch] = useState('');
+  const [filterSessionId, setFilterSessionId] = useState<number | undefined>();
+  const [filterSessionInit, setFilterSessionInit] = useState(false);
+  const [filterProgramId, setFilterProgramId] = useState<number | undefined>();
+  const [filterBatchId, setFilterBatchId] = useState<number | undefined>();
+  const [filterSectionId, setFilterSectionId] = useState<number | undefined>();
   const [createOpen, setCreateOpen] = useState(false);
   const [detailPersonId, setDetailPersonId] = useState<number | null>(null);
   const [provinceId, setProvinceId] = useState<number | undefined>();
@@ -62,9 +67,24 @@ export const TenantPersonsPage: React.FC<Props> = ({ defaultCategory = 'student'
   }, [defaultCategory]);
 
   const personsQuery = useQuery({
-    queryKey: ['tenant-persons', category, search],
+    queryKey: ['tenant-persons', category, search, filterSessionId, filterProgramId, filterBatchId, filterSectionId],
     queryFn: async () =>
-      (await tenantClient.get<{ data: any[] }>('/tenant/persons', { params: { category, search: search || undefined } })).data.data,
+      (
+        await tenantClient.get<{ data: any[] }>('/tenant/persons', {
+          params: {
+            category,
+            search: search || undefined,
+            ...(category === 'student'
+              ? {
+                  academic_session_id: filterSessionId || undefined,
+                  program_id: filterProgramId || undefined,
+                  batch_id: filterBatchId || undefined,
+                  section_id: filterSectionId || undefined,
+                }
+              : {}),
+          },
+        })
+      ).data.data,
   });
 
   const detailQuery = useQuery({
@@ -105,6 +125,12 @@ export const TenantPersonsPage: React.FC<Props> = ({ defaultCategory = 'student'
     enabled: Boolean(districtId),
     queryFn: async () =>
       (await tenantClient.get<{ data: any[] }>('/tenant/regions/municipalities', { params: { district_id: districtId } })).data.data,
+  });
+
+  const sessionsQuery = useQuery({
+    queryKey: ['tenant-academic-sessions'],
+    enabled: category === 'student',
+    queryFn: async () => (await tenantClient.get<{ data: any[] }>('/tenant/academics/sessions')).data.data,
   });
 
   const programsQuery = useQuery({
@@ -207,6 +233,34 @@ export const TenantPersonsPage: React.FC<Props> = ({ defaultCategory = 'student'
 
   const detail = detailQuery.data;
 
+  const filterSessions = sessionsQuery.data || [];
+
+  React.useEffect(() => {
+    if (category === 'student' && !filterSessionInit && filterSessions.length > 0) {
+      const current = filterSessions.find((s: any) => s.is_current) || filterSessions[0];
+      setFilterSessionId(current.id);
+      setFilterSessionInit(true);
+    }
+  }, [category, filterSessionInit, filterSessions]);
+  const allFilterPrograms = programsQuery.data || [];
+  const filterPrograms = allFilterPrograms.filter(
+    (p: any) => !filterSessionId || !p.academic_session_id || p.academic_session_id === filterSessionId
+  );
+  const allFilterBatches = allFilterPrograms.flatMap((p: any) =>
+    (p.batches || []).map((b: any) => ({ ...b, program_id: b.program_id ?? p.id }))
+  );
+  const filterBatches = allFilterBatches.filter((b: any) => {
+    if (filterSessionId && b.academic_session_id && b.academic_session_id !== filterSessionId) return false;
+    if (filterProgramId && b.program_id !== filterProgramId) return false;
+    return true;
+  });
+  const filterSections = (sectionsQuery.data || []).filter((s: any) => {
+    if (filterSessionId && s.academic_session_id && s.academic_session_id !== filterSessionId) return false;
+    if (filterProgramId && s.program_id !== filterProgramId) return false;
+    if (filterBatchId && s.batch_id !== filterBatchId) return false;
+    return true;
+  });
+
   return (
     <AnimatedPage>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
@@ -253,6 +307,99 @@ export const TenantPersonsPage: React.FC<Props> = ({ defaultCategory = 'student'
         </Space>
       </div>
 
+      {category === 'student' && (
+        <AnimatedCard style={{ marginBottom: 16 }}>
+          <Row gutter={[12, 12]}>
+            <Col xs={24} sm={12} md={6}>
+              <Typography.Text strong style={{ display: 'block', marginBottom: 4, fontSize: 12 }}>
+                Academic Session
+              </Typography.Text>
+              <Select
+                allowClear
+                style={{ width: '100%' }}
+                placeholder="All Sessions"
+                value={filterSessionId}
+                onChange={(val) => {
+                  setFilterSessionId(val);
+                  setFilterProgramId(undefined);
+                  setFilterBatchId(undefined);
+                  setFilterSectionId(undefined);
+                }}
+                options={filterSessions.map((s: any) => ({
+                  value: s.id,
+                  label: s.is_current ? `${s.name} (Current)` : s.name,
+                }))}
+              />
+            </Col>
+            <Col xs={24} sm={12} md={6}>
+              <Typography.Text strong style={{ display: 'block', marginBottom: 4, fontSize: 12 }}>
+                Program / Course
+              </Typography.Text>
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                style={{ width: '100%' }}
+                placeholder="All Programs"
+                value={filterProgramId}
+                onChange={(val) => {
+                  setFilterProgramId(val);
+                  setFilterBatchId(undefined);
+                  setFilterSectionId(undefined);
+                }}
+                options={filterPrograms.map((p: any) => ({
+                  value: p.id,
+                  label: `${p.code} — ${p.name}`,
+                }))}
+              />
+            </Col>
+            {filterBatches.length > 0 && (
+              <Col xs={24} sm={12} md={6}>
+                <Typography.Text strong style={{ display: 'block', marginBottom: 4, fontSize: 12 }}>
+                  Batch
+                </Typography.Text>
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  style={{ width: '100%' }}
+                  placeholder="All Batches"
+                  value={filterBatchId}
+                  onChange={(val) => {
+                    setFilterBatchId(val);
+                    setFilterSectionId(undefined);
+                  }}
+                  options={filterBatches.map((b: any) => ({
+                    value: b.id,
+                    label: b.name,
+                  }))}
+                />
+              </Col>
+            )}
+            {filterSections.length > 0 && (
+              <Col xs={24} sm={12} md={6}>
+                <Typography.Text strong style={{ display: 'block', marginBottom: 4, fontSize: 12 }}>
+                  Group / Shift (Section)
+                </Typography.Text>
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  style={{ width: '100%' }}
+                  placeholder="All Groups"
+                  value={filterSectionId}
+                  onChange={setFilterSectionId}
+                  options={filterSections.map((s: any) => ({
+                    value: s.id,
+                    label: `${s.name} (${s.shift}) — ${s.batch_name}`,
+                  }))}
+                />
+              </Col>
+            )}
+          </Row>
+        </AnimatedCard>
+      )}
+
       <AnimatedCard>
         <Table
           rowKey="id"
@@ -270,11 +417,8 @@ export const TenantPersonsPage: React.FC<Props> = ({ defaultCategory = 'student'
                       {r.full_name_en} {r.full_name_np ? `(${r.full_name_np})` : ''}
                     </div>
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      <code>{r.person_code}</code>
-                      {r.student_number ? ` • ${r.student_number}` : ''}
+                      <code>{r.student_number || r.instructor_code || r.staff_code || r.person_code}</code>
                       {r.iemis_id ? ` • IEMIS: ${r.iemis_id}` : ''}
-                      {r.instructor_code ? ` • ${r.instructor_code}` : ''}
-                      {r.staff_code ? ` • ${r.staff_code}` : ''}
                     </Typography.Text>
                   </div>
                 </Space>
@@ -331,6 +475,30 @@ export const TenantPersonsPage: React.FC<Props> = ({ defaultCategory = 'student'
             ...(category !== 'student'
               ? [
                   {
+                    title: 'Designation & Department',
+                    render: (_: any, r: any) => {
+                      const empType = r.instructor_employment_type || r.staff_employment_type;
+                      return (
+                        <div>
+                          <div style={{ fontWeight: 500, color: '#0F172A' }}>
+                            {r.designation_name || '—'}
+                          </div>
+                          <div style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>
+                            {r.department_name || 'No Department'}
+                            {empType && (
+                              <Tag
+                                color={empType === 'part_time' ? 'purple' : 'geekblue'}
+                                style={{ marginLeft: 6, fontSize: 11 }}
+                              >
+                                {empType === 'part_time' ? 'Part-Time' : empType === 'visiting' ? 'Visiting' : 'Regular'}
+                              </Tag>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    },
+                  },
+                  {
                     title: 'DOB (BS / AD)',
                     render: (_: any, r: any) => (
                       <span style={{ fontSize: 12.5 }}>
@@ -357,7 +525,7 @@ export const TenantPersonsPage: React.FC<Props> = ({ defaultCategory = 'student'
                         ghost
                         onClick={() => navigate(`/app/module/students/${r.id}`)}
                       >
-                        360° Profile
+                        Profile
                       </Button>
                       <Button
                         size="small"
@@ -367,6 +535,34 @@ export const TenantPersonsPage: React.FC<Props> = ({ defaultCategory = 'student'
                         Edit
                       </Button>
                     </>
+                  )}
+                  {category === 'instructor' && !r.student_number && (
+                    <>
+                      <Button
+                        size="small"
+                        type="primary"
+                        ghost
+                        onClick={() => navigate(`/app/module/instructors/${r.id}`)}
+                      >
+                        Profile
+                      </Button>
+                      <Button
+                        size="small"
+                        icon={<EditOutlined />}
+                        onClick={() => navigate(`/app/module/instructors/${r.id}/edit`)}
+                      >
+                        Edit
+                      </Button>
+                    </>
+                  )}
+                  {category === 'staff' && !r.student_number && (
+                    <Button
+                      size="small"
+                      icon={<EditOutlined />}
+                      onClick={() => navigate(`/app/module/staff/${r.id}/edit`)}
+                    >
+                      Edit
+                    </Button>
                   )}
                   <Button size="small" icon={<EyeOutlined />} onClick={() => setDetailPersonId(r.id)}>
                     Quick View
@@ -705,7 +901,17 @@ export const TenantPersonsPage: React.FC<Props> = ({ defaultCategory = 'student'
                 navigate(`/app/module/students/${detail.id}`);
               }}
             >
-              Open Full 360° Screen
+              Open Full Profile
+            </Button>
+          ) : detail?.instructor_profile ? (
+            <Button
+              type="primary"
+              onClick={() => {
+                setDetailPersonId(null);
+                navigate(`/app/module/instructors/${detail.id}`);
+              }}
+            >
+              Open Full Profile
             </Button>
           ) : null
         }

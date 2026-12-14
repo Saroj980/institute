@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AuditOutlined,
   BankOutlined,
+  BarChartOutlined,
   BellOutlined,
   BookOutlined,
   BranchesOutlined,
@@ -11,11 +12,13 @@ import {
   WalletOutlined,
   FileTextOutlined,
   FormOutlined,
+  IdcardOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   NotificationOutlined,
   ReadOutlined,
+  SafetyCertificateOutlined,
   SearchOutlined,
   SettingOutlined,
   SolutionOutlined,
@@ -49,6 +52,11 @@ const ROUTE_META: Record<string, { title: string; section: string; groupKey?: st
   '/app/module/students': { title: 'Students', section: 'Admissions & People', groupKey: 'admissions-people' },
   '/app/module/instructors': { title: 'Instructors', section: 'Admissions & People', groupKey: 'admissions-people' },
   '/app/module/staff': { title: 'Non-Teaching Staff', section: 'Admissions & People', groupKey: 'admissions-people' },
+  '/app/id-cards': { title: 'ID Card Generator', section: 'ID Cards', groupKey: 'id-cards' },
+  '/app/id-cards/settings': { title: 'ID Card Settings', section: 'ID Cards', groupKey: 'id-cards' },
+  '/app/certificates': { title: 'Issued Certificates', section: 'Certificates', groupKey: 'certificates' },
+  '/app/certificates/issuance': { title: 'Certificate Issuance', section: 'Certificates', groupKey: 'certificates' },
+  '/app/certificates/settings': { title: 'Certificate Settings', section: 'Certificates', groupKey: 'certificates' },
   '/app/module/programs': { title: 'Programs / Courses', section: 'Academic', groupKey: 'academic' },
   '/app/module/academic-sessions': { title: 'Academic Years', section: 'Academic', groupKey: 'academic' },
   '/app/module/semesters': { title: 'Semesters & Phases', section: 'Academic', groupKey: 'academic' },
@@ -56,18 +64,27 @@ const ROUTE_META: Record<string, { title: string; section: string; groupKey?: st
   '/app/module/intakes': { title: 'Intakes', section: 'Academic', groupKey: 'academic' },
   '/app/module/batches': { title: 'Batches & Shifts', section: 'Academic', groupKey: 'academic' },
   '/app/module/sections': { title: 'Shifts & Groups', section: 'Academic', groupKey: 'academic' },
-  '/app/module/attendance': { title: 'Attendance', section: 'Academic', groupKey: 'academic' },
+  '/app/module/attendance': { title: 'Students Attendance', section: 'Attendance', groupKey: 'attendance' },
+  '/app/module/attendance/students': { title: 'Students Attendance', section: 'Attendance', groupKey: 'attendance' },
+  '/app/module/attendance/teachers': { title: 'Instructors Attendance', section: 'Attendance', groupKey: 'attendance' },
+  '/app/module/attendance/staff': { title: 'Non-Teaching Staff Attendance', section: 'Attendance', groupKey: 'attendance' },
+  '/app/module/attendance/reports': { title: 'Attendance Reports', section: 'Attendance', groupKey: 'attendance' },
+  '/app/module/attendance/settings': { title: 'Attendance Settings', section: 'Attendance', groupKey: 'attendance' },
   '/app/module/exams': { title: 'Exams (Master)', section: 'Examinations', groupKey: 'examinations' },
   '/app/module/exam-offerings': { title: 'Exam Offerings & Dates', section: 'Examinations', groupKey: 'examinations' },
   '/app/module/exam-marks-setup': { title: 'Marks Setup', section: 'Examinations', groupKey: 'examinations' },
   '/app/module/exam-marks': { title: 'Marks & Grade Sheets', section: 'Examinations', groupKey: 'examinations' },
+  '/app/module/exam-mark-slips': { title: 'Mark Slips', section: 'Examinations', groupKey: 'examinations' },
+  '/app/module/exam-mark-ledger': { title: 'Mark Ledger & Ranking', section: 'Examinations', groupKey: 'examinations' },
+  '/app/module/exam-grade-sheet-settings': { title: 'Grade Sheet Settings', section: 'Examinations', groupKey: 'examinations' },
   '/app/module/assessment-schemes': { title: 'Assessment Schemes', section: 'Examinations', groupKey: 'examinations' },
   '/app/module/grading-schemes': { title: 'Grading Schemes', section: 'Examinations', groupKey: 'examinations' },
   '/app/module/grading-scales': { title: 'Nepal Grading Scales', section: 'Examinations', groupKey: 'examinations' },
-  '/app/module/fees': { title: 'Fees & Structures', section: 'Finance & Ops', groupKey: 'finance-ops' },
-  '/app/module/scholarships': { title: 'Student Fees & Aid', section: 'Finance & Ops', groupKey: 'finance-ops' },
-  '/app/module/notices': { title: 'Notices', section: 'Finance & Ops', groupKey: 'finance-ops' },
-  '/app/module/library': { title: 'Library', section: 'Finance & Ops', groupKey: 'finance-ops' },
+  '/app/module/fees': { title: 'Fees & Structures', section: 'Finance & Fees', groupKey: 'finance-ops' },
+  '/app/module/scholarships': { title: 'Student Fees & Aid', section: 'Finance & Fees', groupKey: 'finance-ops' },
+  '/app/module/reports': { title: 'Reports & Analytics', section: 'Reports' },
+  '/app/module/notices': { title: 'Notices', section: 'Communication' },
+  '/app/module/library': { title: 'Library', section: 'Library' },
   '/app/branches': { title: 'Branches', section: 'Institution Setup', groupKey: 'setup' },
   '/app/roles': { title: 'Roles & Users', section: 'Institution Setup', groupKey: 'setup' },
   '/app/settings': { title: 'Settings & Types', section: 'Institution Setup', groupKey: 'setup' },
@@ -129,7 +146,18 @@ export const TenantAppShell: React.FC<{ children: React.ReactNode }> = ({ childr
         { key: '/app/module/intakes', icon: <CalendarOutlined />, label: 'Intakes' },
         { key: '/app/module/batches', icon: <TeamOutlined />, label: 'Batches & Shifts' },
         { key: '/app/module/sections', icon: <BranchesOutlined />, label: 'Shifts & Groups' },
-        { key: '/app/module/attendance', icon: <CalendarOutlined />, label: 'Attendance' },
+      ],
+    },
+    {
+      key: 'attendance',
+      icon: <CalendarOutlined />,
+      label: 'Attendance',
+      children: [
+        { key: '/app/module/attendance/students', label: 'Students Attendance' },
+        { key: '/app/module/attendance/teachers', label: 'Instructors Attendance' },
+        { key: '/app/module/attendance/staff', label: 'Non-Teaching Staff' },
+        { key: '/app/module/attendance/reports', label: 'Attendance Reports' },
+        { key: '/app/module/attendance/settings', label: 'Attendance Settings' },
       ],
     },
     {
@@ -145,6 +173,25 @@ export const TenantAppShell: React.FC<{ children: React.ReactNode }> = ({ childr
       ],
     },
     {
+      key: 'id-cards',
+      icon: <IdcardOutlined />,
+      label: 'ID Cards',
+      children: [
+        { key: '/app/id-cards', icon: <IdcardOutlined />, label: 'ID Card Generator' },
+        { key: '/app/id-cards/settings', icon: <SettingOutlined />, label: 'ID Card Settings' },
+      ],
+    },
+    {
+      key: 'certificates',
+      icon: <SafetyCertificateOutlined />,
+      label: 'Certificates',
+      children: [
+        { key: '/app/certificates', icon: <SafetyCertificateOutlined />, label: 'Issued Certificates' },
+        { key: '/app/certificates/issuance', icon: <AuditOutlined />, label: 'Certificate Issuance' },
+        { key: '/app/certificates/settings', icon: <SettingOutlined />, label: 'Certificate Settings' },
+      ],
+    },
+    {
       key: 'examinations',
       icon: <FileTextOutlined />,
       label: 'Examinations',
@@ -153,6 +200,9 @@ export const TenantAppShell: React.FC<{ children: React.ReactNode }> = ({ childr
         { key: '/app/module/exam-offerings', icon: <CalendarOutlined />, label: 'Exam Offerings & Dates' },
         { key: '/app/module/exam-marks-setup', icon: <SettingOutlined />, label: 'Marks Setup' },
         { key: '/app/module/exam-marks', icon: <FormOutlined />, label: 'Marks & Grade Sheets' },
+        { key: '/app/module/exam-mark-slips', icon: <FileTextOutlined />, label: 'Mark Slips' },
+        { key: '/app/module/exam-mark-ledger', icon: <BarChartOutlined />, label: 'Mark Ledger' },
+        { key: '/app/module/exam-grade-sheet-settings', icon: <SettingOutlined />, label: 'Grade Sheet Settings' },
         { key: '/app/module/assessment-schemes', icon: <ControlOutlined />, label: 'Assessment Schemes' },
         { key: '/app/module/grading-schemes', icon: <ControlOutlined />, label: 'Grading Schemes' },
         { key: '/app/module/grading-scales', icon: <ControlOutlined />, label: 'Nepal Grading Scales' },
@@ -161,13 +211,26 @@ export const TenantAppShell: React.FC<{ children: React.ReactNode }> = ({ childr
     {
       key: 'finance-ops',
       icon: <WalletOutlined />,
-      label: 'Finance & Ops',
+      label: 'Finance & Fees',
       children: [
         { key: '/app/module/fees', icon: <WalletOutlined />, label: 'Fees & Structures' },
         { key: '/app/module/scholarships', icon: <WalletOutlined />, label: 'Student Fees & Aid' },
-        { key: '/app/module/notices', icon: <NotificationOutlined />, label: 'Notices' },
-        { key: '/app/module/library', icon: <ReadOutlined />, label: 'Library' },
       ],
+    },
+    {
+      key: '/app/module/reports',
+      icon: <BarChartOutlined />,
+      label: 'Reports & Analytics',
+    },
+    {
+      key: '/app/module/notices',
+      icon: <NotificationOutlined />,
+      label: 'Notices',
+    },
+    {
+      key: '/app/module/library',
+      icon: <ReadOutlined />,
+      label: 'Library',
     },
     {
       key: 'setup',
@@ -341,7 +404,7 @@ export const TenantAppShell: React.FC<{ children: React.ReactNode }> = ({ childr
                     {user?.name}
                   </Typography.Text>
                   <Typography.Text style={{ fontSize: 11, color: '#6b6b85' }}>
-                    {user?.role}
+                    {(user?.role || '').replace(/_/g, ' ')}
                   </Typography.Text>
                 </div>
               </Space>

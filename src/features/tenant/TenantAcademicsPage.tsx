@@ -354,6 +354,11 @@ export const TenantAcademicsPage: React.FC<Props> = ({ defaultTab = 'sessions', 
     return true;
   });
   const watchedCourseProgramId = Form.useWatch('program_id', courseForm);
+  const watchedCourseType = Form.useWatch('course_type', courseForm) || 'both';
+  const watchedThFull = Number(Form.useWatch('theory_full_marks', courseForm) ?? 75);
+  const watchedThPass = Number(Form.useWatch('theory_pass_marks', courseForm) ?? 30);
+  const watchedPrFull = Number(Form.useWatch('practical_full_marks', courseForm) ?? 25);
+  const watchedPrPass = Number(Form.useWatch('practical_pass_marks', courseForm) ?? 10);
   const modalSemesters = semesters.filter((s: any) => !watchedCourseProgramId || s.program_id === watchedCourseProgramId);
   const watchedBatchProgramId = Form.useWatch('program_id', batchForm);
   const watchedBatchProgram = programs.find((p: any) => p.id === watchedBatchProgramId);
@@ -1469,28 +1474,90 @@ export const TenantAcademicsPage: React.FC<Props> = ({ defaultTab = 'sessions', 
             <Col xs={24}>
               <Collapse
                 size="small"
+                defaultActiveKey={['marks']}
                 items={[
                   {
                     key: 'marks',
-                    label: 'Marks & Credits (Optional — defaults to 100 / 40)',
+                    label:
+                      watchedCourseType === 'both'
+                        ? `Marks & Credits — Theory + Practical (Total: ${watchedThFull + watchedPrFull} / ${watchedThPass + watchedPrPass})`
+                        : 'Marks & Credits (Optional — defaults to 100 / 40)',
                     children: (
-                      <Row gutter={12}>
-                        <Col xs={8}>
-                          <Form.Item name="credit_hours" label="Credit / Hours">
-                            <InputNumber min={0} style={{ width: '100%' }} placeholder="Optional" />
-                          </Form.Item>
-                        </Col>
-                        <Col xs={8}>
-                          <Form.Item name="full_marks" label="Full Marks">
-                            <InputNumber min={1} style={{ width: '100%' }} placeholder="100" />
-                          </Form.Item>
-                        </Col>
-                        <Col xs={8}>
-                          <Form.Item name="pass_marks" label="Pass Marks">
-                            <InputNumber min={0} style={{ width: '100%' }} placeholder="40" />
-                          </Form.Item>
-                        </Col>
-                      </Row>
+                      <div>
+                        <Row gutter={12}>
+                          <Col xs={24} md={8}>
+                            <Form.Item name="credit_hours" label="Credit / Hours">
+                              <InputNumber min={0} style={{ width: '100%' }} placeholder="Optional" />
+                            </Form.Item>
+                          </Col>
+                          {watchedCourseType === 'theory' && (
+                            <>
+                              <Col xs={12} md={8}>
+                                <Form.Item name="theory_full_marks" label="Theory Full Marks">
+                                  <InputNumber min={1} style={{ width: '100%' }} placeholder="100" />
+                                </Form.Item>
+                              </Col>
+                              <Col xs={12} md={8}>
+                                <Form.Item name="theory_pass_marks" label="Theory Pass Marks">
+                                  <InputNumber min={0} style={{ width: '100%' }} placeholder="40" />
+                                </Form.Item>
+                              </Col>
+                            </>
+                          )}
+                          {watchedCourseType === 'practical' && (
+                            <>
+                              <Col xs={12} md={8}>
+                                <Form.Item name="practical_full_marks" label="Practical Full Marks">
+                                  <InputNumber min={1} style={{ width: '100%' }} placeholder="100" />
+                                </Form.Item>
+                              </Col>
+                              <Col xs={12} md={8}>
+                                <Form.Item name="practical_pass_marks" label="Practical Pass Marks">
+                                  <InputNumber min={0} style={{ width: '100%' }} placeholder="40" />
+                                </Form.Item>
+                              </Col>
+                            </>
+                          )}
+                          {watchedCourseType === 'project' && (
+                            <>
+                              <Col xs={12} md={8}>
+                                <Form.Item name="project_full_marks" label="Project Full Marks">
+                                  <InputNumber min={1} style={{ width: '100%' }} placeholder="100" />
+                                </Form.Item>
+                              </Col>
+                              <Col xs={12} md={8}>
+                                <Form.Item name="project_pass_marks" label="Project Pass Marks">
+                                  <InputNumber min={0} style={{ width: '100%' }} placeholder="40" />
+                                </Form.Item>
+                              </Col>
+                            </>
+                          )}
+                        </Row>
+                        {watchedCourseType === 'both' && (
+                          <Row gutter={12} style={{ marginTop: 4 }}>
+                            <Col xs={12} md={6}>
+                              <Form.Item name="theory_full_marks" label="Theory Full Marks">
+                                <InputNumber min={0} style={{ width: '100%' }} placeholder="75" />
+                              </Form.Item>
+                            </Col>
+                            <Col xs={12} md={6}>
+                              <Form.Item name="theory_pass_marks" label="Theory Pass Marks">
+                                <InputNumber min={0} style={{ width: '100%' }} placeholder="30" />
+                              </Form.Item>
+                            </Col>
+                            <Col xs={12} md={6}>
+                              <Form.Item name="practical_full_marks" label="Practical Full Marks">
+                                <InputNumber min={0} style={{ width: '100%' }} placeholder="25" />
+                              </Form.Item>
+                            </Col>
+                            <Col xs={12} md={6}>
+                              <Form.Item name="practical_pass_marks" label="Practical Pass Marks">
+                                <InputNumber min={0} style={{ width: '100%' }} placeholder="10" />
+                              </Form.Item>
+                            </Col>
+                          </Row>
+                        )}
+                      </div>
                     ),
                   },
                 ]}

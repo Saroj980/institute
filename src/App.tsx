@@ -1,4 +1,5 @@
 import React from 'react';
+import { CaretDownOutlined } from '@ant-design/icons';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ConfigProvider, Spin } from 'antd';
 import { MotionConfig } from 'framer-motion';
@@ -22,18 +23,32 @@ import { TenantAcademicsPage } from './features/tenant/TenantAcademicsPage';
 import { TenantAdmissionsPage } from './features/tenant/TenantAdmissionsPage';
 import { TenantAppShell } from './features/tenant/TenantAppShell';
 import { TenantAttendancePage } from './features/tenant/TenantAttendancePage';
+import { TenantAttendanceReportsPage } from './features/tenant/TenantAttendanceReportsPage';
+import { TenantAttendanceSettingsPage } from './features/tenant/TenantAttendanceSettingsPage';
+import { TenantCertificateIssuancePage } from './features/tenant/TenantCertificateIssuancePage';
+import { TenantCertificateSettingsPage } from './features/tenant/TenantCertificateSettingsPage';
+import { TenantCertificatesPage } from './features/tenant/TenantCertificatesPage';
+import { TenantIdCardSettingsPage } from './features/tenant/TenantIdCardSettingsPage';
+import { TenantIdCardsPage } from './features/tenant/TenantIdCardsPage';
+import { TenantStaffAttendancePage } from './features/tenant/TenantStaffAttendancePage';
+import { TenantTeacherAttendancePage } from './features/tenant/TenantTeacherAttendancePage';
+import { TenantReportsPage } from './features/tenant/TenantReportsPage';
 import { TenantAuditLogsPage } from './features/tenant/TenantAuditLogsPage';
 import { TenantBranchesPage } from './features/tenant/TenantBranchesPage';
 import { TenantDashboardPage } from './features/tenant/TenantDashboardPage';
+import { TenantExamMarkLedgerPage } from './features/tenant/TenantExamMarkLedgerPage';
+import { TenantExamMarkSlipsPage } from './features/tenant/TenantExamMarkSlipsPage';
 import { TenantExamMarksSetupPage } from './features/tenant/TenantExamMarksSetupPage';
 import { TenantExamOfferingsPage } from './features/tenant/TenantExamOfferingsPage';
 import { TenantExamsPage } from './features/tenant/TenantExamsPage';
 import { TenantExamSchemesPage } from './features/tenant/TenantExamSchemesPage';
+import { TenantGradeSheetSettingsPage } from './features/tenant/TenantGradeSheetSettingsPage';
 import { TenantFeesPage } from './features/tenant/TenantFeesPage';
 import { TenantFormBuilderPage } from './features/tenant/TenantFormBuilderPage';
 import { TenantFormPdfPreviewPage } from './features/tenant/TenantFormPdfPreviewPage';
 import { TenantModulePlaceholderPage } from './features/tenant/TenantModulePlaceholderPage';
 import { TenantNoticesPage } from './features/tenant/TenantNoticesPage';
+import { TenantInstructorDetailPage } from './features/tenant/TenantInstructorDetailPage';
 import { TenantPersonCreatePage } from './features/tenant/TenantPersonCreatePage';
 import { TenantPersonsPage } from './features/tenant/TenantPersonsPage';
 import { TenantStudentDetailPage } from './features/tenant/TenantStudentDetailPage';
@@ -84,7 +99,12 @@ const TenantProtectedRoute: React.FC<{ children: React.ReactNode; bare?: boolean
 export function App() {
   return (
     <MotionConfig reducedMotion="never">
-      <ConfigProvider theme={bblearnTheme}>
+      <ConfigProvider
+        theme={bblearnTheme}
+        select={{
+          suffixIcon: <CaretDownOutlined style={{ fontSize: 12, color: '#475569' }} />,
+        }}
+      >
         <NotifyContainer />
         <QueryClientProvider client={queryClient}>
         <AuthProvider>
@@ -191,6 +211,22 @@ export function App() {
                   }
                 />
                 <Route
+                  path="/app/module/instructors/:personId/edit"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantPersonCreatePage category="instructor" />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/module/instructors/:personId"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantInstructorDetailPage />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
                   path="/app/module/staff"
                   element={
                     <TenantProtectedRoute>
@@ -207,6 +243,54 @@ export function App() {
                   }
                 />
                 <Route
+                  path="/app/module/staff/:personId/edit"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantPersonCreatePage category="staff" />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/id-cards"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantIdCardsPage />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/id-cards/settings"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantIdCardSettingsPage />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/certificates"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantCertificatesPage />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/certificates/issuance"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantCertificateIssuancePage />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/certificates/settings"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantCertificateSettingsPage />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
                   path="/app/module/admissions"
                   element={
                     <TenantProtectedRoute>
@@ -216,6 +300,14 @@ export function App() {
                 />
                 <Route
                   path="/app/module/admissions/create"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantPersonCreatePage category="student" isAdmission />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/module/admissions/new"
                   element={
                     <TenantProtectedRoute>
                       <TenantPersonCreatePage category="student" isAdmission />
@@ -295,10 +387,58 @@ export function App() {
                   }
                 />
                 <Route
+                  path="/app/module/attendance/students"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantAttendancePage />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/module/attendance/teachers"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantTeacherAttendancePage />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/module/attendance/staff"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantStaffAttendancePage />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/module/attendance/reports"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantAttendanceReportsPage />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/module/attendance/settings"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantAttendanceSettingsPage />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
                   path="/app/module/notices"
                   element={
                     <TenantProtectedRoute>
                       <TenantNoticesPage />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/module/reports"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantReportsPage />
                     </TenantProtectedRoute>
                   }
                 />
@@ -331,6 +471,30 @@ export function App() {
                   element={
                     <TenantProtectedRoute>
                       <TenantExamsPage defaultTab="marks" />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/module/exam-mark-slips"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantExamMarkSlipsPage />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/module/exam-mark-ledger"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantExamMarkLedgerPage />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/module/exam-grade-sheet-settings"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantGradeSheetSettingsPage />
                     </TenantProtectedRoute>
                   }
                 />

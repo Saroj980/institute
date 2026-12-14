@@ -205,17 +205,30 @@ export const TenantSettingsPage: React.FC = () => {
                   </div>
 
                   <Row gutter={16}>
-                    <Col xs={24} md={8}>
+                    <Col xs={24} md={5}>
+                      <Form.Item
+                        label="Institution Code"
+                        name="institution_code"
+                        tooltip="Used for SaaS login & auto-generating Student/Instructor/Staff IDs (e.g. BMS)"
+                        rules={[
+                          { required: true, message: 'Enter institution code' },
+                          { pattern: /^[A-Za-z0-9_-]+$/, message: 'Letters, numbers, - or _ only' },
+                        ]}
+                      >
+                        <Input placeholder="e.g. BMS" style={{ textTransform: 'uppercase', fontWeight: 600 }} maxLength={24} />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={7}>
                       <Form.Item label="Institution Name (English)" name="name" rules={[{ required: true }]}>
                         <Input />
                       </Form.Item>
                     </Col>
-                    <Col xs={24} md={8}>
+                    <Col xs={24} md={6}>
                       <Form.Item label="Institution Name (Nepali)" name="name_np">
                         <Input placeholder="संस्थाको नाम" />
                       </Form.Item>
                     </Col>
-                    <Col xs={24} md={8}>
+                    <Col xs={24} md={6}>
                       <Form.Item label="Tagline / Motto" name="tagline">
                         <Input placeholder="Excellence in Technical Education" />
                       </Form.Item>

@@ -318,3 +318,147 @@ export const ProvisioningInfographic: React.FC<{
     </Row>
   );
 };
+
+export interface PieSliceItem {
+  label: string;
+  value: number;
+  color: string;
+}
+
+export const PieDonutInfographic: React.FC<{
+  title: string;
+  subtitle?: string;
+  slices: PieSliceItem[];
+  centerLabel?: string;
+}> = ({ title, subtitle, slices, centerLabel }) => {
+  const total = slices.reduce((acc, s) => acc + Math.max(0, Number(s.value || 0)), 0);
+  const radius = 52;
+  const strokeWidth = 22;
+  const circumference = 2 * Math.PI * radius;
+  let cumulative = 0;
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} style={{ height: '100%' }}>
+      <Card
+        style={{
+          borderRadius: 12,
+          borderColor: '#E5EAF2',
+          height: '100%',
+          boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+        }}
+        styles={{ body: { padding: '16px 20px' } }}
+      >
+        <div style={{ marginBottom: 14 }}>
+          <Typography.Text strong style={{ fontSize: 14, display: 'block' }}>
+            {title}
+          </Typography.Text>
+          {subtitle && (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {subtitle}
+            </Typography.Text>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
+          <div style={{ position: 'relative', width: 136, height: 136, flexShrink: 0 }}>
+            <svg width="136" height="136" viewBox="0 0 136 136" style={{ transform: 'rotate(-90deg)' }}>
+              <circle
+                cx="68"
+                cy="68"
+                r={radius}
+                fill="none"
+                stroke="#EEF2F6"
+                strokeWidth={strokeWidth}
+              />
+              {total > 0 &&
+                slices.map((sl) => {
+                  const val = Math.max(0, Number(sl.value || 0));
+                  if (val <= 0) return null;
+                  const pct = val / total;
+                  const dash = pct * circumference;
+                  const offset = -cumulative * circumference;
+                  cumulative += pct;
+                  return (
+                    <Tooltip key={sl.label} title={`${sl.label}: ${val} (${(pct * 100).toFixed(1)}%)`}>
+                      <circle
+                        cx="68"
+                        cy="68"
+                        r={radius}
+                        fill="none"
+                        stroke={sl.color}
+                        strokeWidth={strokeWidth}
+                        strokeDasharray={`${dash} ${circumference}`}
+                        strokeDashoffset={offset}
+                      />
+                    </Tooltip>
+                  );
+                })}
+            </svg>
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                pointerEvents: 'none',
+              }}
+            >
+              <span style={{ fontSize: 20, fontWeight: 700, color: '#021D6E', lineHeight: 1.1 }}>
+                {total.toLocaleString()}
+              </span>
+              <span style={{ fontSize: 10.5, color: '#64748B', fontWeight: 600 }}>
+                {centerLabel || 'Students'}
+              </span>
+            </div>
+          </div>
+
+          <div style={{ flex: 1, minWidth: 140, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {slices.length === 0 || total === 0 ? (
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                No data for selected filters
+              </Typography.Text>
+            ) : (
+              slices.map((sl) => {
+                const pct = total > 0 ? ((sl.value / total) * 100).toFixed(1) : '0.0';
+                return (
+                  <div
+                    key={sl.label}
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12.5 }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                      <span
+                        style={{
+                          width: 9,
+                          height: 9,
+                          borderRadius: '50%',
+                          background: sl.color,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span
+                        style={{
+                          color: '#334155',
+                          fontWeight: 500,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {sl.label}
+                      </span>
+                    </div>
+                    <strong style={{ color: '#021D6E', whiteSpace: 'nowrap' }}>
+                      {sl.value} <span style={{ color: '#64748B', fontWeight: 400 }}>({pct}%)</span>
+                    </strong>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </Card>
+    </motion.div>
+  );
+};

@@ -129,6 +129,8 @@ export const CourseCurriculumDrawer: React.FC<Props> = ({ program, open, onClose
     );
   };
 
+  const watchedSubjectType = Form.useWatch('course_type', subjectForm) || 'both';
+
   const openAddSubject = (presetSemesterId?: number | null) => {
     subjectForm.resetFields();
     subjectForm.setFieldsValue({
@@ -160,8 +162,11 @@ export const CourseCurriculumDrawer: React.FC<Props> = ({ program, open, onClose
     },
     {
       title: 'Marks (Full / Pass)',
-      width: 140,
-      render: (_: any, s: any) => `${s.full_marks} / ${s.pass_marks}`,
+      width: 170,
+      render: (_: any, s: any) =>
+        s.course_type === 'both' && s.theory_full_marks != null && s.practical_full_marks != null
+          ? `${s.full_marks} / ${s.pass_marks} (TH ${s.theory_full_marks} + PR ${s.practical_full_marks})`
+          : `${s.full_marks} / ${s.pass_marks}`,
     },
   ];
 
@@ -349,7 +354,7 @@ export const CourseCurriculumDrawer: React.FC<Props> = ({ program, open, onClose
                 <Input placeholder="e.g. Computer Fundamentals" />
               </Form.Item>
             </Col>
-            <Col span={10}>
+            <Col span={24}>
               <Form.Item name="course_type" label="Type" rules={[{ required: true }]}>
                 <Select
                   options={[
@@ -361,16 +366,72 @@ export const CourseCurriculumDrawer: React.FC<Props> = ({ program, open, onClose
                 />
               </Form.Item>
             </Col>
-            <Col span={7}>
-              <Form.Item name="full_marks" label="Full Marks (Opt.)">
-                <InputNumber min={1} style={{ width: '100%' }} placeholder="100" />
-              </Form.Item>
-            </Col>
-            <Col span={7}>
-              <Form.Item name="pass_marks" label="Pass Marks (Opt.)">
-                <InputNumber min={0} style={{ width: '100%' }} placeholder="40" />
-              </Form.Item>
-            </Col>
+            {watchedSubjectType === 'theory' && (
+              <>
+                <Col span={12}>
+                  <Form.Item name="theory_full_marks" label="Theory Full Marks">
+                    <InputNumber min={1} style={{ width: '100%' }} placeholder="100" />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item name="theory_pass_marks" label="Theory Pass Marks">
+                    <InputNumber min={0} style={{ width: '100%' }} placeholder="40" />
+                  </Form.Item>
+                </Col>
+              </>
+            )}
+            {watchedSubjectType === 'practical' && (
+              <>
+                <Col span={12}>
+                  <Form.Item name="practical_full_marks" label="Practical Full Marks">
+                    <InputNumber min={1} style={{ width: '100%' }} placeholder="100" />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item name="practical_pass_marks" label="Practical Pass Marks">
+                    <InputNumber min={0} style={{ width: '100%' }} placeholder="40" />
+                  </Form.Item>
+                </Col>
+              </>
+            )}
+            {watchedSubjectType === 'project' && (
+              <>
+                <Col span={12}>
+                  <Form.Item name="project_full_marks" label="Project Full Marks">
+                    <InputNumber min={1} style={{ width: '100%' }} placeholder="100" />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item name="project_pass_marks" label="Project Pass Marks">
+                    <InputNumber min={0} style={{ width: '100%' }} placeholder="40" />
+                  </Form.Item>
+                </Col>
+              </>
+            )}
+            {watchedSubjectType === 'both' && (
+              <>
+                <Col span={6}>
+                  <Form.Item name="theory_full_marks" label="TH Full">
+                    <InputNumber min={0} style={{ width: '100%' }} placeholder="75" />
+                  </Form.Item>
+                </Col>
+                <Col span={6}>
+                  <Form.Item name="theory_pass_marks" label="TH Pass">
+                    <InputNumber min={0} style={{ width: '100%' }} placeholder="30" />
+                  </Form.Item>
+                </Col>
+                <Col span={6}>
+                  <Form.Item name="practical_full_marks" label="PR Full">
+                    <InputNumber min={0} style={{ width: '100%' }} placeholder="25" />
+                  </Form.Item>
+                </Col>
+                <Col span={6}>
+                  <Form.Item name="practical_pass_marks" label="PR Pass">
+                    <InputNumber min={0} style={{ width: '100%' }} placeholder="10" />
+                  </Form.Item>
+                </Col>
+              </>
+            )}
             <Col span={24}>
               <Form.Item
                 name="is_optional"

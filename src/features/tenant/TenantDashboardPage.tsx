@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  AppstoreOutlined,
   ArrowRightOutlined,
-  AuditOutlined,
   BankOutlined,
   BookOutlined,
   BranchesOutlined,
@@ -17,7 +15,7 @@ import {
   UserAddOutlined,
 } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Col, Progress, Row, Space, Spin, Table, Tag } from 'antd';
+import { Button, Col, Empty, Progress, Row, Select, Space, Spin, Table, Tag, Typography } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { tenantClient } from '../../shared/api/tenantClient';
 import { useTenantAuth } from '../../shared/auth/TenantAuthContext';
@@ -26,6 +24,7 @@ import {
   AnimatedPage,
   ColumnBarInfographic,
   DualDateText,
+  PieDonutInfographic,
   StatusBadge,
   formatBsDate,
 } from '../../widgets';
@@ -50,6 +49,8 @@ export const TenantDashboardPage: React.FC = () => {
   const { institution, user } = useTenantAuth();
   const navigate = useNavigate();
   const [now, setNow] = useState(() => new Date());
+  const [selectedSessionId, setSelectedSessionId] = useState<number | 'all' | undefined>();
+  const [selectedBranchId, setSelectedBranchId] = useState<number | undefined>();
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30000);
@@ -57,9 +58,23 @@ export const TenantDashboardPage: React.FC = () => {
   }, []);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['tenant-dashboard'],
-    queryFn: async () => (await tenantClient.get('/tenant/dashboard')).data,
+    queryKey: ['tenant-dashboard', selectedSessionId ?? 'default', selectedBranchId ?? 'all'],
+    queryFn: async () =>
+      (
+        await tenantClient.get('/tenant/dashboard', {
+          params: {
+            ...(selectedSessionId !== undefined ? { academic_session_id: selectedSessionId } : {}),
+            ...(selectedBranchId ? { branch_id: selectedBranchId } : {}),
+          },
+        })
+      ).data,
   });
+
+  useEffect(() => {
+    if (selectedSessionId === undefined && data?.selected_session_id !== undefined) {
+      setSelectedSessionId(data.selected_session_id);
+    }
+  }, [data?.selected_session_id, selectedSessionId]);
 
   const sessionsQuery = useQuery({
     queryKey: ['tenant-academic-sessions'],
@@ -96,6 +111,17 @@ export const TenantDashboardPage: React.FC = () => {
   const entitledModules = Number(data.stats?.entitled_modules || 0);
   const auditWeek = Number(data.stats?.audit_week || 0);
   const auditToday = Number(data.stats?.audit_today || 0);
+  const enrolledStudents = Number(data.stats?.enrolled_students || 0);
+  const totalStudentsAll = Number(data.stats?.total_students_all || 0);
+  const pendingAdmissions = Number(data.stats?.pending_admissions || 0);
+  const instructorsCount = Number(data.stats?.instructors_count || 0);
+  const staffCount = Number(data.stats?.staff_count || 0);
+  const programBreakdown: any[] = data.program_breakdown || [];
+  const branchBreakdown: any[] = data.branch_breakdown || [];
+  const recentStudents: any[] = data.recent_students || [];
+  const dashboardSessions: any[] = data.academic_sessions || sessionsQuery.data || [];
+  const dashboardBranches: any[] = data.branches || [];
+  const activeSessionName: string = data.selected_session_name || 'All Academic Sessions';
 
   const auditTodayPct = auditWeek > 0 ? Math.min(100, Math.round((auditToday / auditWeek) * 100)) : 0;
   const usersPerRolePct = rolesTotal > 0 ? Math.min(100, Math.round((usersActive / rolesTotal) * 100)) : 0;
@@ -138,36 +164,40 @@ export const TenantDashboardPage: React.FC = () => {
 
   const kpiCards = [
     {
-      title: 'ACTIVE BRANCHES',
-      value: branchesActive,
-      icon: <BranchesOutlined />,
+      title: 'ENROLLED STUDENTS',
+      value: enrolledStudents,
+      subtitle: `${totalStudentsAll} total profiles`,
+      icon: <SolutionOutlined />,
       iconBg: '#EEF3FF',
       iconColor: '#032DA1',
-      onClick: () => navigate('/app/branches'),
+      onClick: () => navigate('/app/module/students'),
     },
     {
-      title: 'ACTIVE USERS',
-      value: usersActive,
-      icon: <TeamOutlined />,
+      title: 'ACTIVE PROGRAMS',
+      value: programBreakdown.length,
+      subtitle: `${programBreakdown.filter((p) => p.enrolled_count > 0).length} with students`,
+      icon: <BankOutlined />,
       iconBg: '#e6f9f5',
       iconColor: '#0d9488',
-      onClick: () => navigate('/app/roles'),
+      onClick: () => navigate('/app/module/programs'),
     },
     {
-      title: 'ENTITLED MODULES',
-      value: entitledModules,
-      icon: <AppstoreOutlined />,
+      title: 'PENDING ADMISSIONS',
+      value: pendingAdmissions,
+      subtitle: `${branchesActive} active branch(es)`,
+      icon: <UserAddOutlined />,
       iconBg: '#fef7e6',
       iconColor: '#d97706',
-      onClick: undefined,
+      onClick: () => navigate('/app/module/admissions'),
     },
     {
-      title: 'RECENT ACTIVITY (7D)',
-      value: auditWeek,
-      icon: <AuditOutlined />,
+      title: 'FACULTY & STAFF',
+      value: instructorsCount + staffCount,
+      subtitle: `${instructorsCount} faculty • ${staffCount} staff`,
+      icon: <TeamOutlined />,
       iconBg: '#fdeef2',
       iconColor: '#e11d48',
-      onClick: () => navigate('/app/audit-logs'),
+      onClick: () => navigate('/app/module/instructors'),
     },
   ];
 
@@ -230,7 +260,7 @@ export const TenantDashboardPage: React.FC = () => {
                   letterSpacing: 0.5,
                 }}
               >
-                • {user?.role || 'Institution Admin'}
+                • {(user?.role || 'Institution Admin').replace(/_/g, ' ')}
               </span>
             </div>
 
@@ -263,43 +293,68 @@ export const TenantDashboardPage: React.FC = () => {
               >
                 <CalendarOutlined /> {formatBsDate(now, false)} BS • {todayFormatted} • {timeFormatted}
               </span>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '5px 12px',
+                  borderRadius: 8,
+                  background: 'rgba(16, 185, 129, 0.25)',
+                  border: '1px solid rgba(16, 185, 129, 0.45)',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                }}
+              >
+                Session: {activeSessionName}
+              </span>
             </Space>
           </div>
 
-          {/* Right Institution Profile Glass Pill */}
+          {/* Right Header Session & Branch Control Glass Pill */}
           <div
             style={{
               background: 'rgba(255, 255, 255, 0.14)',
               border: '1px solid rgba(255, 255, 255, 0.22)',
               borderRadius: 14,
-              padding: '12px 18px',
+              padding: '12px 16px',
               backdropFilter: 'blur(8px)',
-              minWidth: 250,
+              minWidth: 290,
             }}
           >
-            <div style={{ fontSize: 11, fontWeight: 600, opacity: 0.85, textTransform: 'uppercase', letterSpacing: 0.6 }}>
-              Academic Structure
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.9, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                Dashboard Scope ({academicModel ? ACADEMIC_LABELS[academicModel] || academicModel : institution?.type?.name || 'School'})
+              </span>
             </div>
-            <div style={{ fontSize: 15, fontWeight: 700, marginTop: 3 }}>
-              {academicModel ? ACADEMIC_LABELS[academicModel] || academicModel : institution?.type?.name || 'School ERP'}
-            </div>
-            <div style={{ marginTop: 8, display: 'flex', gap: 8 }}>
-              <Button
-                size="small"
-                style={{ ...quickActionStyle, height: 30, fontSize: 11.5, padding: '0 10px' }}
-                icon={<BranchesOutlined />}
-                onClick={() => navigate('/app/branches')}
-              >
-                Branches
-              </Button>
-              <Button
-                size="small"
-                style={{ ...quickActionStyle, height: 30, fontSize: 11.5, padding: '0 10px' }}
-                icon={<PlusOutlined />}
-                onClick={() => navigate('/app/roles')}
-              >
-                Invite User
-              </Button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <Select
+                size="middle"
+                popupMatchSelectWidth={false}
+                style={{ width: '100%' }}
+                value={selectedSessionId ?? data.selected_session_id ?? 'all'}
+                onChange={(v) => setSelectedSessionId(v)}
+                options={[
+                  { value: 'all', label: 'All Academic Sessions' },
+                  ...dashboardSessions.map((s: any) => ({
+                    value: s.id,
+                    label: `${s.name}${s.is_current ? ' (Current)' : ''}`,
+                  })),
+                ]}
+              />
+              <Select
+                allowClear
+                size="middle"
+                popupMatchSelectWidth={false}
+                style={{ width: '100%' }}
+                placeholder="All Branches"
+                value={selectedBranchId}
+                onChange={setSelectedBranchId}
+                options={dashboardBranches.map((b: any) => ({
+                  value: b.id,
+                  label: `${b.code} — ${b.name}${b.is_main ? ' (Main)' : ''}`,
+                }))}
+              />
             </div>
           </div>
         </div>
@@ -397,7 +452,7 @@ export const TenantDashboardPage: React.FC = () => {
           <Button
             style={quickActionStyle}
             icon={<UserAddOutlined />}
-            onClick={() => navigate('/app/module/admissions/new')}
+            onClick={() => navigate('/app/module/admissions/create')}
           >
             Student Admission
           </Button>
@@ -440,7 +495,7 @@ export const TenantDashboardPage: React.FC = () => {
               hoverLift
               onClick={kpi.onClick}
               style={{
-                cursor: kpi.onClick ? 'pointer' : 'default',
+                cursor: 'pointer',
                 height: '100%',
               }}
               styles={{ body: { padding: '18px 20px' } }}
@@ -485,11 +540,237 @@ export const TenantDashboardPage: React.FC = () => {
                   >
                     {kpi.title}
                   </div>
+                  {'subtitle' in kpi && kpi.subtitle && (
+                    <div style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 2 }}>
+                      {kpi.subtitle}
+                    </div>
+                  )}
                 </div>
               </div>
             </AnimatedCard>
           </Col>
         ))}
+      </Row>
+
+      {/* Visual Analytics: Bar Graph + Pie Chart */}
+      <Row gutter={[20, 20]} style={{ marginBottom: 22 }}>
+        <Col xs={24} lg={14}>
+          <ColumnBarInfographic
+            title={`Students Enrolled by Program (${activeSessionName})`}
+            subtitle="Comparison of active student enrollments across programs"
+            items={programBreakdown.map((p: any, idx: number) => ({
+              label: p.program_code || p.program_name,
+              value: Number(p.enrolled_count || 0),
+              color: ['#032DA1', '#0D9488', '#7C3AED', '#D97706', '#2563EB', '#E11D48'][idx % 6],
+              hint: `${p.program_name}: ${p.enrolled_count} student(s)`,
+            }))}
+          />
+        </Col>
+        <Col xs={24} lg={10}>
+          <PieDonutInfographic
+            title={branchBreakdown.length > 1 ? 'Branch-wise Student Share' : 'Program-wise Student Share'}
+            subtitle={branchBreakdown.length > 1 ? `Distribution across ${branchBreakdown.length} branches` : `Share across programs (${activeSessionName})`}
+            centerLabel="Enrolled"
+            slices={
+              branchBreakdown.length > 1
+                ? branchBreakdown.map((b: any, idx: number) => ({
+                    label: `${b.branch_code} — ${b.branch_name}`,
+                    value: Number(b.enrolled_count || 0),
+                    color: ['#032DA1', '#12B76A', '#F79009', '#7C3AED', '#E11D48'][idx % 5],
+                  }))
+                : programBreakdown.map((p: any, idx: number) => ({
+                    label: `${p.program_code} — ${p.program_name}`,
+                    value: Number(p.enrolled_count || 0),
+                    color: ['#032DA1', '#0D9488', '#7C3AED', '#D97706', '#2563EB'][idx % 5],
+                  }))
+            }
+          />
+        </Col>
+      </Row>
+
+      {/* Program-wise & Branch-wise Student Enrollment Overview */}
+      <Row gutter={[20, 20]} style={{ marginBottom: 22 }}>
+        <Col xs={24} lg={14}>
+          <AnimatedCard
+            title={`Program-wise Student Enrollment (${activeSessionName})`}
+            extra={
+              <Button size="small" type="link" onClick={() => navigate('/app/module/programs')}>
+                Manage Programs <ArrowRightOutlined />
+              </Button>
+            }
+          >
+            {programBreakdown.length === 0 ? (
+              <Empty description="No programs configured yet." />
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {programBreakdown.map((prog: any) => {
+                  const pct =
+                    prog.seat_capacity > 0
+                      ? Math.min(100, Math.round((prog.enrolled_count / prog.seat_capacity) * 100))
+                      : null;
+                  return (
+                    <div
+                      key={prog.program_id}
+                      onClick={() => navigate('/app/module/programs')}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 12,
+                        border: '1px solid #E2E8F0',
+                        background: '#FAFBFD',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <div>
+                          <Space size={6} wrap>
+                            <Tag color="blue" style={{ margin: 0, fontWeight: 700 }}>{prog.program_code}</Tag>
+                            <strong style={{ color: '#021D6E', fontSize: 13.5 }}>{prog.program_name}</strong>
+                          </Space>
+                        </div>
+                        <Tag color={prog.enrolled_count > 0 ? 'green' : 'default'} style={{ margin: 0, fontWeight: 700 }}>
+                          {prog.enrolled_count} {prog.enrolled_count === 1 ? 'Student' : 'Students'}
+                          {prog.seat_capacity > 0 ? ` / ${prog.seat_capacity} Seats` : ''}
+                        </Tag>
+                      </div>
+
+                      {pct !== null && (
+                        <Progress
+                          percent={pct}
+                          size="small"
+                          strokeColor="#032DA1"
+                          style={{ marginTop: 6, marginBottom: 4 }}
+                        />
+                      )}
+
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                        {(prog.branches || []).map((br: any) => (
+                          <Tag key={`br-${br.branch_name}`} color="purple" style={{ margin: 0, fontSize: 11 }}>
+                            <BranchesOutlined /> {br.branch_code}: {br.count}
+                          </Tag>
+                        ))}
+                        {(prog.semesters || []).map((sem: any) => (
+                          <Tag key={`sem-${sem.name}`} color="geekblue" style={{ margin: 0, fontSize: 11 }}>
+                            {sem.name}: {sem.count}
+                          </Tag>
+                        ))}
+                        {(prog.intakes || []).map((intk: any) => (
+                          <Tag key={`intk-${intk.name}`} color="cyan" style={{ margin: 0, fontSize: 11 }}>
+                            {intk.name}: {intk.count}
+                          </Tag>
+                        ))}
+                        {(prog.batches || []).map((b: any) => (
+                          <Tag key={`bat-${b.name}`} style={{ margin: 0, fontSize: 11 }}>
+                            {b.name} ({b.shift}): {b.count}
+                          </Tag>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </AnimatedCard>
+        </Col>
+
+        <Col xs={24} lg={10}>
+          <Space direction="vertical" size={18} style={{ width: '100%' }}>
+            <AnimatedCard
+              title="Branch-wise Student Distribution"
+              extra={
+                <Button size="small" type="link" onClick={() => navigate('/app/branches')}>
+                  Branches <ArrowRightOutlined />
+                </Button>
+              }
+            >
+              {branchBreakdown.length === 0 ? (
+                <Empty description="No branches found." />
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {branchBreakdown.map((br: any) => {
+                    const share =
+                      enrolledStudents > 0 ? Math.round((br.enrolled_count / enrolledStudents) * 100) : 0;
+                    return (
+                      <div
+                        key={br.branch_id}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          border: '1px solid #E2E8F0',
+                          background: '#FFFFFF',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                          <Space size={6}>
+                            <Tag color="blue" style={{ margin: 0 }}>{br.branch_code}</Tag>
+                            <strong style={{ color: '#0F172A' }}>{br.branch_name}</strong>
+                            {br.is_main && <Tag color="gold" style={{ margin: 0, fontSize: 10.5 }}>Main</Tag>}
+                          </Space>
+                          <strong style={{ color: '#032DA1' }}>{br.enrolled_count} Students</strong>
+                        </div>
+                        <Progress percent={share} size="small" strokeColor="#12B76A" style={{ marginBottom: 6 }} />
+                        {(br.programs || []).length > 0 ? (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                            {br.programs.map((p: any) => (
+                              <Tag key={p.program_id} style={{ margin: 0, fontSize: 11 }}>
+                                {p.program_code}: {p.count}
+                              </Tag>
+                            ))}
+                          </div>
+                        ) : (
+                          <Typography.Text type="secondary" style={{ fontSize: 11.5 }}>
+                            No active enrollments in this session
+                          </Typography.Text>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </AnimatedCard>
+
+            <AnimatedCard
+              title={`Recently Enrolled Students (${recentStudents.length})`}
+              extra={
+                <Button size="small" type="link" onClick={() => navigate('/app/module/students')}>
+                  View All <ArrowRightOutlined />
+                </Button>
+              }
+            >
+              {recentStudents.length === 0 ? (
+                <Empty description="No students enrolled in this session yet." />
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {recentStudents.map((st: any) => (
+                    <div
+                      key={st.student_profile_id}
+                      onClick={() => navigate(`/app/module/students/${st.person_id}`)}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        border: '1px solid #F1F5F9',
+                        background: '#F8FAFC',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div>
+                        <strong style={{ color: '#032DA1' }}>{st.full_name_en}</strong>
+                        <div style={{ fontSize: 11.5, color: '#64748B' }}>
+                          <code>{st.student_number}</code> • {st.program_code} • {st.semester_name}
+                        </div>
+                      </div>
+                      <Tag color="blue" style={{ margin: 0, fontSize: 11 }}>
+                        {st.intake_name || st.batch_name || st.branch_name || 'Active'}
+                      </Tag>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </AnimatedCard>
+          </Space>
+        </Col>
       </Row>
 
       {/* Academic Configuration Progress & Quick Actions (Screen 1 Design) */}
@@ -589,7 +870,7 @@ export const TenantDashboardPage: React.FC = () => {
                   <Button block icon={<PlusOutlined />} onClick={() => navigate('/app/module/batches')}>
                     Add Batch
                   </Button>
-                  <Button block type="primary" icon={<UserAddOutlined />} onClick={() => navigate('/app/module/admissions/new')}>
+                  <Button block type="primary" icon={<UserAddOutlined />} onClick={() => navigate('/app/module/admissions/create')}>
                     Student Admission
                   </Button>
                 </Space>

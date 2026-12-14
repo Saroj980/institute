@@ -13,6 +13,7 @@ import {
   Button,
   Col,
   Descriptions,
+  Divider,
   Drawer,
   Empty,
   Form,
@@ -63,6 +64,7 @@ export const TenantExamsPage: React.FC<Props> = ({ defaultTab = 'exams', dedicat
   const [viewingExam, setViewingExam] = useState<any | null>(null);
   const [subjectEdits, setSubjectEdits] = useState<Record<number, { theory_full_marks: number; theory_pass_marks: number; practical_full_marks: number; practical_pass_marks: number }>>({});
   const [selectedExamId, setSelectedExamId] = useState<number | undefined>();
+  const [newExamTypeName, setNewExamTypeName] = useState('');
   const [examForm] = Form.useForm();
   const [scaleForm] = Form.useForm();
   const [addSubjectForm] = Form.useForm();
@@ -81,6 +83,42 @@ export const TenantExamsPage: React.FC<Props> = ({ defaultTab = 'exams', dedicat
     queryKey: ['tenant-courses'],
     queryFn: async () => (await tenantClient.get<{ data: any[] }>('/tenant/academics/courses')).data.data,
   });
+
+  const examTypesQuery = useQuery({
+    queryKey: ['tenant-exam-types'],
+    queryFn: async () => (await tenantClient.get<{ data: any[] }>('/tenant/exams/types')).data.data,
+  });
+
+  const createExamTypeMutation = useMutation({
+    mutationFn: async (name: string) => (await tenantClient.post('/tenant/exams/types', { name })).data,
+    onSuccess: (res: any) => {
+      notify.fromApiResponse(res);
+      setNewExamTypeName('');
+      queryClient.invalidateQueries({ queryKey: ['tenant-exam-types'] });
+      if (res?.data?.code) {
+        examForm.setFieldValue('exam_type', res.data.code);
+      }
+    },
+    onError: (err: any) => notify.error('Exam Type Error', err?.response?.data?.message || 'Unable to add exam type'),
+  });
+
+  const deleteExamTypeMutation = useMutation({
+    mutationFn: async (id: number) => (await tenantClient.delete(`/tenant/exams/types/${id}`)).data,
+    onSuccess: (res) => {
+      notify.fromApiResponse(res);
+      queryClient.invalidateQueries({ queryKey: ['tenant-exam-types'] });
+    },
+    onError: (err: any) => notify.error('Delete Failed', err?.response?.data?.message || 'Unable to remove exam type'),
+  });
+
+  const examTypes = examTypesQuery.data || [
+    { id: 0, code: 'internal', name: 'Internal', is_system: true },
+    { id: 0, code: 'terminal', name: 'Terminal', is_system: true },
+    { id: 0, code: 'pre_board', name: 'Pre-Board', is_system: true },
+    { id: 0, code: 'final', name: 'Final', is_system: true },
+    { id: 0, code: 'practical', name: 'Practical', is_system: true },
+    { id: 0, code: 'ctevt_assessment', name: 'CTEVT Assessment', is_system: true },
+  ];
 
   const exams = examsQuery.data || [];
   const selectedExam = exams.find((e: any) => e.id === selectedExamId) || exams[0];
@@ -557,14 +595,65 @@ export const TenantExamsPage: React.FC<Props> = ({ defaultTab = 'exams', dedicat
             <Col xs={24} md={12}>
               <Form.Item name="exam_type" label="Exam Type" initialValue="terminal">
                 <Select
-                  options={[
-                    { value: 'internal', label: 'Internal' },
-                    { value: 'terminal', label: 'Terminal' },
-                    { value: 'pre_board', label: 'Pre-Board' },
-                    { value: 'final', label: 'Final' },
-                    { value: 'practical', label: 'Practical' },
-                    { value: 'ctevt_assessment', label: 'CTEVT Assessment' },
-                  ]}
+                  showSearch
+                  optionFilterProp="label"
+                  options={examTypes.map((t: any) => ({
+                    value: t.code,
+                    label: t.name,
+                    is_system: t.is_system,
+                    id: t.id,
+                  }))}
+                  optionRender={(option) => (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span>{option.data.label}</span>
+                      {!option.data.is_system && option.data.id > 0 && (
+                        <Button
+                          type="text"
+                          size="small"
+                          danger
+                          icon={<DeleteOutlined />}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteExamTypeMutation.mutate(option.data.id);
+                          }}
+                        />
+                      )}
+                    </div>
+                  )}
+                  popupRender={(menu) => (
+                    <>
+                      {menu}
+                      <Divider style={{ margin: '8px 0' }} />
+                      <Space style={{ padding: '0 8px 6px', width: '100%' }}>
+                        <Input
+                          size="small"
+                          placeholder="New exam type (e.g. Unit Test)"
+                          value={newExamTypeName}
+                          onChange={(e) => setNewExamTypeName(e.target.value)}
+                          onKeyDown={(e) => {
+                            e.stopPropagation();
+                            if (e.key === 'Enter' && newExamTypeName.trim()) {
+                              e.preventDefault();
+                              createExamTypeMutation.mutate(newExamTypeName.trim());
+                            }
+                          }}
+                        />
+                        <Button
+                          size="small"
+                          type="primary"
+                          icon={<PlusOutlined />}
+                          loading={createExamTypeMutation.isPending}
+                          onClick={() => {
+                            if (newExamTypeName.trim()) {
+                              createExamTypeMutation.mutate(newExamTypeName.trim());
+                            }
+                          }}
+                        >
+                          Add
+                        </Button>
+                      </Space>
+                    </>
+                  )}
                 />
               </Form.Item>
             </Col>
