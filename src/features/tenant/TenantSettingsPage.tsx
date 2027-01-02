@@ -16,6 +16,7 @@ import {
   DatePicker,
   Divider,
   Form,
+  Grid,
   Image,
   Input,
   Modal,
@@ -37,6 +38,8 @@ import { TypesHierarchyManager } from './TypesHierarchyManager';
 export const TenantSettingsPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [profileForm] = Form.useForm();
+  const screens = Grid.useBreakpoint();
+  const isCompact = screens.lg === false;
 
   const [provinceId, setProvinceId] = useState<number | undefined>();
   const [districtId, setDistrictId] = useState<number | undefined>();
@@ -150,13 +153,13 @@ export const TenantSettingsPage: React.FC = () => {
 
       <AnimatedCard>
         <Tabs
-          tabPosition="left"
+          tabPosition={isCompact ? 'top' : 'left'}
           items={[
             {
               key: 'profile',
               label: (
                 <span>
-                  <BankOutlined /> Profile, Legal & Social Media
+                  <BankOutlined /> {isCompact ? 'Profile & Legal' : 'Profile & Legal'}
                 </span>
               ),
               children: (
@@ -446,7 +449,7 @@ export const TenantSettingsPage: React.FC = () => {
               key: 'types',
               label: (
                 <span>
-                  <AppstoreAddOutlined /> Designations, Departments & Custom Types
+                  <AppstoreAddOutlined /> Designations & Types
                 </span>
               ),
               children: <TypesHierarchyManager />,

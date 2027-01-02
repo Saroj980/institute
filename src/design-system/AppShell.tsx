@@ -23,7 +23,9 @@ import {
   Avatar,
   Badge,
   Button,
+  Drawer,
   Dropdown,
+  Grid,
   Input,
   Layout,
   Menu,
@@ -54,9 +56,12 @@ const ROUTE_META: Record<string, { title: string; section: string }> = {
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [quickJump, setQuickJump] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
+  const screens = Grid.useBreakpoint();
+  const isMobile = screens.md === false;
   const { user, logout } = useAuth();
 
   const currentMeta = useMemo(
@@ -115,114 +120,146 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     },
   ];
 
+  const sidebarMenu = (
+    <div style={{ padding: '8px 6px 24px' }}>
+      <Menu
+        className="esk-sidebar-menu"
+        theme="light"
+        mode="inline"
+        selectedKeys={[location.pathname]}
+        items={menuItems}
+        onClick={({ key }) => {
+          navigate(key);
+          if (isMobile) setMobileDrawerOpen(false);
+        }}
+      />
+    </div>
+  );
+
   return (
     <Layout style={{ minHeight: '100vh', background: '#f3f5fa' }}>
-      <Sider
-        collapsible
-        collapsed={collapsed}
-        onCollapse={setCollapsed}
-        trigger={null}
-        width={245}
-        collapsedWidth={76}
-        theme="light"
-        style={{
-          background: '#ffffff',
-          borderRight: '1px solid #E6ECF8',
-          position: 'sticky',
-          top: 0,
-          height: '100vh',
-          overflowY: 'auto',
-          overflowX: 'hidden',
-        }}
-      >
-        <div
+      {isMobile ? (
+        <Drawer
+          placement="left"
+          open={mobileDrawerOpen}
+          onClose={() => setMobileDrawerOpen(false)}
+          width={255}
+          styles={{ body: { padding: 0 } }}
+          title={
+            <img
+              src="/assets/logo.png"
+              alt="BBLearn+"
+              style={{ height: 28, objectFit: 'contain' }}
+            />
+          }
+        >
+          {sidebarMenu}
+        </Drawer>
+      ) : (
+        <Sider
+          collapsible
+          collapsed={collapsed}
+          onCollapse={setCollapsed}
+          trigger={null}
+          width={245}
+          collapsedWidth={76}
+          theme="light"
           style={{
-            height: 68,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: collapsed ? 'center' : 'flex-start',
-            padding: collapsed ? '0 12px' : '0 20px',
-            borderBottom: '1px solid #f7f8fb',
+            background: '#ffffff',
+            borderRight: '1px solid #E6ECF8',
+            position: 'sticky',
+            top: 0,
+            height: '100vh',
+            overflowY: 'auto',
+            overflowX: 'hidden',
           }}
         >
-          <img
-            src={collapsed ? '/assets/fav.png' : '/assets/logo.png'}
-            alt="BBLearn+"
-            style={{ height: collapsed ? 28 : 34, objectFit: 'contain' }}
-          />
-        </div>
+          <div
+            style={{
+              height: 68,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: collapsed ? 'center' : 'flex-start',
+              padding: collapsed ? '0 12px' : '0 20px',
+              borderBottom: '1px solid #f7f8fb',
+            }}
+          >
+            <img
+              src={collapsed ? '/assets/fav.png' : '/assets/logo.png'}
+              alt="BBLearn+"
+              style={{ height: collapsed ? 28 : 34, objectFit: 'contain' }}
+            />
+          </div>
 
-        <div style={{ padding: '8px 6px 24px' }}>
-          <Menu
-            className="esk-sidebar-menu"
-            theme="light"
-            mode="inline"
-            selectedKeys={[location.pathname]}
-            items={menuItems}
-            onClick={({ key }) => navigate(key)}
-          />
-        </div>
-      </Sider>
+          {sidebarMenu}
+        </Sider>
+      )}
 
-      <Layout style={{ background: '#f7f8fb' }}>
+      <Layout style={{ background: '#f7f8fb', minWidth: 0 }}>
         <Header
           style={{
             height: 70,
-            padding: '0 28px',
+            padding: isMobile ? '0 12px' : '0 28px',
             background: '#ffffff',
             borderBottom: 'none',
             boxShadow: '0 2px 14px rgba(36, 22, 101, 0.04)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: 8,
             position: 'sticky',
             top: 0,
             zIndex: 20,
+            overflow: 'hidden',
           }}
         >
-          <Space size={14}>
+          <Space size={isMobile ? 8 : 14} style={{ minWidth: 0 }}>
             <Button
               type="text"
-              icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-              onClick={() => setCollapsed(!collapsed)}
+              icon={isMobile ? <MenuUnfoldOutlined /> : collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              onClick={() => (isMobile ? setMobileDrawerOpen(true) : setCollapsed(!collapsed))}
               style={{ color: '#021D6E', fontSize: 16 }}
             />
-            <Input
-              className="esk-header-search"
-              prefix={<SearchOutlined style={{ color: '#6b6b85' }} />}
-              placeholder="Search section..."
-              value={quickJump}
-              onChange={(e) => setQuickJump(e.target.value)}
-              onPressEnter={() => handleQuickJump(quickJump)}
-              style={{ width: 237 }}
-              allowClear
-            />
-            <Tag
-              style={{
-                borderRadius: 8,
-                margin: 0,
-                background: '#EEF3FF',
-                color: '#032DA1',
-                border: '1px solid #D5DFF2',
-                fontWeight: 600,
-                padding: '3px 10px',
-              }}
-              icon={<CalendarOutlined />}
-            >
-              {formatBsDate(new Date(), false)} BS
-            </Tag>
-            <Button
-              size="small"
-              type="link"
-              href="/login"
-              target="_blank"
-              style={{ color: '#032DA1', fontWeight: 600 }}
-            >
-              Open School Login ↗
-            </Button>
+            {!isMobile && (
+              <>
+                <Input
+                  className="esk-header-search"
+                  prefix={<SearchOutlined style={{ color: '#6b6b85' }} />}
+                  placeholder="Search section..."
+                  value={quickJump}
+                  onChange={(e) => setQuickJump(e.target.value)}
+                  onPressEnter={() => handleQuickJump(quickJump)}
+                  style={{ width: 237 }}
+                  allowClear
+                />
+                <Tag
+                  style={{
+                    borderRadius: 8,
+                    margin: 0,
+                    background: '#EEF3FF',
+                    color: '#032DA1',
+                    border: '1px solid #D5DFF2',
+                    fontWeight: 600,
+                    padding: '3px 10px',
+                  }}
+                  icon={<CalendarOutlined />}
+                >
+                  {formatBsDate(new Date(), false)} BS
+                </Tag>
+                <Button
+                  size="small"
+                  type="link"
+                  href="/login"
+                  target="_blank"
+                  style={{ color: '#032DA1', fontWeight: 600 }}
+                >
+                  Open School Login ↗
+                </Button>
+              </>
+            )}
           </Space>
 
-          <Space size={20}>
+          <Space size={isMobile ? 8 : 20} style={{ flexShrink: 0 }}>
             <Badge
               count={0}
               showZero={false}
@@ -249,26 +286,28 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 ],
               }}
             >
-              <Space style={{ cursor: 'pointer' }}>
+              <Space style={{ cursor: 'pointer', maxWidth: isMobile ? 40 : 210 }}>
                 <Avatar
                   size={34}
                   icon={<UserOutlined />}
-                  style={{ backgroundColor: '#032DA1' }}
+                  style={{ backgroundColor: '#032DA1', flexShrink: 0 }}
                 />
-                <div style={{ lineHeight: 1.2 }}>
-                  <Typography.Text strong style={{ display: 'block', fontSize: 13, color: '#021D6E' }}>
-                    {user?.name}
-                  </Typography.Text>
-                  <Typography.Text style={{ fontSize: 11, color: '#6b6b85' }}>
-                    {user?.role?.name || 'Platform Admin'}
-                  </Typography.Text>
-                </div>
+                {!isMobile && (
+                  <div style={{ lineHeight: 1.2, minWidth: 0, maxWidth: 155 }}>
+                    <Typography.Text strong ellipsis style={{ display: 'block', fontSize: 13, color: '#021D6E', whiteSpace: 'nowrap' }}>
+                      {user?.name}
+                    </Typography.Text>
+                    <Typography.Text ellipsis style={{ display: 'block', fontSize: 11, color: '#6b6b85', whiteSpace: 'nowrap' }}>
+                      {user?.role?.name || 'Platform Admin'}
+                    </Typography.Text>
+                  </div>
+                )}
               </Space>
             </Dropdown>
           </Space>
         </Header>
 
-        <Content style={{ padding: '24px 28px 12px', maxWidth: 1440, width: '100%', margin: '0 auto' }}>
+        <Content style={{ padding: isMobile ? '14px 12px 12px' : '24px 28px 12px', maxWidth: 1440, width: '100%', margin: '0 auto' }}>
           <div className="esk-breadcrumb-row">
             <h1 className="esk-breadcrumb-title">{currentMeta.title}</h1>
             <div className="esk-breadcrumb-trail">
