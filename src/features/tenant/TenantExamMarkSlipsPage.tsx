@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { PrinterOutlined } from '@ant-design/icons';
+import { PrinterOutlined, SearchOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Empty, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
+import { Button, Collapse, Empty, Input, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
 import { tenantClient } from '../../shared/api/tenantClient';
 import { AnimatedCard, AnimatedPage, notify } from '../../widgets';
 
@@ -13,7 +13,9 @@ export const TenantExamMarkSlipsPage: React.FC = () => {
   const [batchId, setBatchId] = useState<number | undefined>();
   const [sectionId, setSectionId] = useState<number | undefined>();
   const [subjectId, setSubjectId] = useState<number | undefined>();
+  const [studentSearch, setStudentSearch] = useState('');
   const [slipMode, setSlipMode] = useState<'filled' | 'blank'>('filled');
+  const [activeKeys, setActiveKeys] = useState<string[]>([]);
   const [printing, setPrinting] = useState(false);
 
   const examsQuery = useQuery({
@@ -145,6 +147,17 @@ export const TenantExamMarkSlipsPage: React.FC = () => {
                 { label: 'Blank Entry Slip', value: 'blank' },
               ]}
             />
+            {slips.length > 0 && (
+              <Button
+                onClick={() =>
+                  setActiveKeys(
+                    activeKeys.length === slips.length ? [] : slips.map((s: any) => String(s.exam_subject_id)),
+                  )
+                }
+              >
+                {activeKeys.length === slips.length ? 'Collapse All' : 'Expand All'}
+              </Button>
+            )}
             <Button
               type="primary"
               icon={<PrinterOutlined />}
@@ -237,6 +250,14 @@ export const TenantExamMarkSlipsPage: React.FC = () => {
               onChange={setSubjectId}
               options={allSubjects.map((s: any) => ({ value: s.id, label: `${s.course_code} — ${s.course_name}` }))}
             />
+            <Input
+              allowClear
+              prefix={<SearchOutlined style={{ color: '#94A3B8' }} />}
+              placeholder="Search student name, roll, or code..."
+              style={{ width: 250 }}
+              value={studentSearch}
+              onChange={(e) => setStudentSearch(e.target.value)}
+            />
           </div>
         </AnimatedCard>
 
@@ -244,94 +265,146 @@ export const TenantExamMarkSlipsPage: React.FC = () => {
           <AnimatedCard>
             <Empty description="Select an Exam to load subject-wise mark slips." />
           </AnimatedCard>
+        ) : slips.length === 0 ? (
+          <AnimatedCard>
+            <Empty description="No subjects or students found for the selected filters." />
+          </AnimatedCard>
         ) : (
-          slips.map((slip: any) => (
-            <AnimatedCard
-              key={slip.exam_subject_id}
-              title={
-                <Space wrap>
-                  <Tag color="blue">{slip.course_code}</Tag>
-                  <span>{slip.course_name}</span>
-                  <Tag color="geekblue">
-                    TH: {slip.theory_full_marks} (Pass {slip.theory_pass_marks})
-                  </Tag>
-                  {slip.pr_enabled && (
-                    <Tag color="purple">
-                      PR: {slip.practical_full_marks} (Pass {slip.practical_pass_marks})
+          <Collapse
+            activeKey={activeKeys}
+            onChange={(keys) => setActiveKeys(Array.isArray(keys) ? keys : [keys])}
+            style={{ background: '#FFFFFF', borderRadius: 12, border: '1px solid #E2E8F0' }}
+            items={slips.map((slip: any) => {
+              const allStudentsList: any[] = slip.students || [];
+              const q = studentSearch.trim().toLowerCase();
+              const studentsList = q
+                ? allStudentsList.filter((st: any) =>
+                    `${st.full_name_en || ''} ${st.roll_number || ''} ${st.student_number || ''}`.toLowerCase().includes(q),
+                  )
+                : allStudentsList;
+              const totalCount = allStudentsList.length;
+              const enteredCount = allStudentsList.filter(
+                (st: any) =>
+                  st.total_obtained !== null ||
+                  st.theory_obtained !== null ||
+                  st.practical_obtained !== null ||
+                  st.is_theory_absent ||
+                  st.is_practical_absent,
+              ).length;
+              const thOn = Boolean(slip.th_enabled ?? Number(slip.theory_full_marks || 0) > 0);
+              const entryColor =
+                totalCount > 0 && enteredCount === totalCount
+                  ? 'green'
+                  : enteredCount > 0
+                    ? 'orange'
+                    : 'default';
+
+              return {
+                key: String(slip.exam_subject_id),
+                label: (
+                  <Space wrap size={[6, 6]}>
+                    <Tag color="blue" style={{ margin: 0 }}>{slip.course_code}</Tag>
+                    <strong style={{ color: '#0F172A' }}>{slip.course_name}</strong>
+                    {thOn && (
+                      <Tag color="geekblue" style={{ margin: 0 }}>
+                        TH: {slip.theory_full_marks} (Pass {slip.theory_pass_marks})
+                      </Tag>
+                    )}
+                    {slip.pr_enabled && (
+                      <Tag color="purple" style={{ margin: 0 }}>
+                        PR: {slip.practical_full_marks} (Pass {slip.practical_pass_marks})
+                      </Tag>
+                    )}
+                  </Space>
+                ),
+                extra: (
+                  <Space size={8} onClick={(e) => e.stopPropagation()}>
+                    <Tag color={entryColor} style={{ margin: 0, fontWeight: 600 }}>
+                      Entered: {enteredCount} / {totalCount}
                     </Tag>
-                  )}
-                </Space>
-              }
-              extra={
-                <Button size="small" icon={<PrinterOutlined />} onClick={() => handlePrintPdf(slip.exam_subject_id)}>
-                  Print This Subject
-                </Button>
-              }
-            >
-              <Table
-                rowKey="student_profile_id"
-                size="small"
-                bordered
-                loading={slipsQuery.isLoading}
-                dataSource={slip.students || []}
-                pagination={false}
-                scroll={{ x: 720 }}
-                columns={[
-                  { title: 'Roll', dataIndex: 'roll_number', width: 70, align: 'center' },
-                  { title: 'Code', dataIndex: 'student_number', width: 150, render: (v: string) => <code>{v}</code> },
-                  { title: 'Student Name', dataIndex: 'full_name_en', render: (v: string) => <strong>{v}</strong> },
-                  {
-                    title: `TH (${slip.theory_full_marks})`,
-                    key: 'th',
-                    width: 110,
-                    align: 'center',
-                    render: (_: unknown, st: any) =>
-                      slipMode === 'blank' ? (
-                        <div style={{ height: 22, border: '1px dashed #CBD5E1', borderRadius: 4 }} />
-                      ) : st.is_theory_absent ? (
-                        <Tag color="red">ABS</Tag>
-                      ) : (
-                        <strong>{st.theory_obtained ?? '—'}</strong>
-                      ),
-                  },
-                  ...(slip.pr_enabled
-                    ? [
-                        {
-                          title: `PR (${slip.practical_full_marks})`,
-                          key: 'pr',
-                          width: 110,
-                          align: 'center' as const,
-                          render: (_: unknown, st: any) =>
-                            slipMode === 'blank' ? (
-                              <div style={{ height: 22, border: '1px dashed #CBD5E1', borderRadius: 4 }} />
-                            ) : st.is_practical_absent ? (
-                              <Tag color="red">ABS</Tag>
-                            ) : (
-                              <strong>{st.practical_obtained ?? '—'}</strong>
-                            ),
-                        },
-                      ]
-                    : []),
-                  {
-                    title: 'Total',
-                    dataIndex: 'total_obtained',
-                    width: 90,
-                    align: 'center',
-                    render: (v: number | null) =>
-                      slipMode === 'blank' ? '' : <strong>{v !== null ? v : '—'}</strong>,
-                  },
-                  {
-                    title: 'Grade',
-                    dataIndex: 'grade_letter',
-                    width: 80,
-                    align: 'center',
-                    render: (g: string | null, st: any) =>
-                      slipMode === 'blank' ? '' : g ? <Tag color={st.is_passed ? 'green' : 'red'}>{g}</Tag> : '—',
-                  },
-                ]}
-              />
-            </AnimatedCard>
-          ))
+                    <Button
+                      size="small"
+                      icon={<PrinterOutlined />}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handlePrintPdf(slip.exam_subject_id);
+                      }}
+                    >
+                      Print This Subject
+                    </Button>
+                  </Space>
+                ),
+                children: (
+                  <Table
+                    rowKey="student_profile_id"
+                    size="small"
+                    bordered
+                    loading={slipsQuery.isLoading}
+                    dataSource={studentsList}
+                    pagination={false}
+                    scroll={{ x: 720 }}
+                    columns={[
+                      { title: 'Roll', dataIndex: 'roll_number', width: 70, align: 'center' },
+                      { title: 'Code', dataIndex: 'student_number', width: 150, render: (v: string) => <code>{v}</code> },
+                      { title: 'Student Name', dataIndex: 'full_name_en', render: (v: string) => <strong>{v}</strong> },
+                      ...(thOn
+                        ? [
+                            {
+                              title: `TH (${slip.theory_full_marks})`,
+                              key: 'th',
+                              width: 110,
+                              align: 'center' as const,
+                              render: (_: unknown, st: any) =>
+                                slipMode === 'blank' ? (
+                                  <div style={{ height: 22, border: '1px dashed #CBD5E1', borderRadius: 4 }} />
+                                ) : st.is_theory_absent ? (
+                                  <Tag color="red">ABS</Tag>
+                                ) : (
+                                  <strong>{st.theory_obtained ?? '—'}</strong>
+                                ),
+                            },
+                          ]
+                        : []),
+                      ...(slip.pr_enabled
+                        ? [
+                            {
+                              title: `PR (${slip.practical_full_marks})`,
+                              key: 'pr',
+                              width: 110,
+                              align: 'center' as const,
+                              render: (_: unknown, st: any) =>
+                                slipMode === 'blank' ? (
+                                  <div style={{ height: 22, border: '1px dashed #CBD5E1', borderRadius: 4 }} />
+                                ) : st.is_practical_absent ? (
+                                  <Tag color="red">ABS</Tag>
+                                ) : (
+                                  <strong>{st.practical_obtained ?? '—'}</strong>
+                                ),
+                            },
+                          ]
+                        : []),
+                      {
+                        title: 'Total',
+                        dataIndex: 'total_obtained',
+                        width: 90,
+                        align: 'center',
+                        render: (v: number | null) =>
+                          slipMode === 'blank' ? '' : <strong>{v !== null ? v : '—'}</strong>,
+                      },
+                      {
+                        title: 'Grade',
+                        dataIndex: 'grade_letter',
+                        width: 80,
+                        align: 'center',
+                        render: (g: string | null, st: any) =>
+                          slipMode === 'blank' ? '' : g ? <Tag color={st.is_passed ? 'green' : 'red'}>{g}</Tag> : '—',
+                      },
+                    ]}
+                  />
+                ),
+              };
+            })}
+          />
         )}
       </div>
     </AnimatedPage>

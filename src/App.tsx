@@ -36,6 +36,7 @@ import { TenantReportsPage } from './features/tenant/TenantReportsPage';
 import { TenantAuditLogsPage } from './features/tenant/TenantAuditLogsPage';
 import { TenantBranchesPage } from './features/tenant/TenantBranchesPage';
 import { TenantDashboardPage } from './features/tenant/TenantDashboardPage';
+import { TenantExamAdmitCardsPage } from './features/tenant/TenantExamAdmitCardsPage';
 import { TenantExamMarkLedgerPage } from './features/tenant/TenantExamMarkLedgerPage';
 import { TenantExamMarkSlipsPage } from './features/tenant/TenantExamMarkSlipsPage';
 import { TenantExamMarksSetupPage } from './features/tenant/TenantExamMarksSetupPage';
@@ -487,6 +488,14 @@ export function App() {
                   element={
                     <TenantProtectedRoute>
                       <TenantExamMarkLedgerPage />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/app/module/exam-admit-cards"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantExamAdmitCardsPage />
                     </TenantProtectedRoute>
                   }
                 />

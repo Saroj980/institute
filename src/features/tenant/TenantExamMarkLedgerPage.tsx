@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { DownloadOutlined, PrinterOutlined, TrophyOutlined } from '@ant-design/icons';
+import { DownloadOutlined, PrinterOutlined, SearchOutlined, TrophyOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Col, Empty, Row, Select, Space, Table, Tag, Typography } from 'antd';
+import { Button, Col, Empty, Input, Row, Select, Space, Table, Tag, Typography } from 'antd';
 import { tenantClient } from '../../shared/api/tenantClient';
 import { AnimatedCard, AnimatedPage, notify } from '../../widgets';
 
@@ -12,6 +12,8 @@ export const TenantExamMarkLedgerPage: React.FC = () => {
   const [semesterId, setSemesterId] = useState<number | undefined>();
   const [batchId, setBatchId] = useState<number | undefined>();
   const [sectionId, setSectionId] = useState<number | undefined>();
+  const [rankBy, setRankBy] = useState<'gpa' | 'percentage'>('gpa');
+  const [studentSearch, setStudentSearch] = useState('');
   const [printing, setPrinting] = useState(false);
   const [exporting, setExporting] = useState(false);
 
@@ -54,7 +56,7 @@ export const TenantExamMarkLedgerPage: React.FC = () => {
   });
 
   const ledgerQuery = useQuery({
-    queryKey: ['tenant-exam-mark-ledger', examId, sessionId, programId, semesterId, batchId, sectionId],
+    queryKey: ['tenant-exam-mark-ledger', examId, sessionId, programId, semesterId, batchId, sectionId, rankBy],
     enabled: Boolean(examId),
     queryFn: async () =>
       (
@@ -65,6 +67,7 @@ export const TenantExamMarkLedgerPage: React.FC = () => {
             ...(semesterId ? { semester_id: semesterId } : {}),
             ...(batchId ? { batch_id: batchId } : {}),
             ...(sectionId ? { section_id: sectionId } : {}),
+            rank_by: rankBy,
           },
         })
       ).data.data,
@@ -105,6 +108,7 @@ export const TenantExamMarkLedgerPage: React.FC = () => {
           ...(semesterId ? { semester_id: semesterId } : {}),
           ...(batchId ? { batch_id: batchId } : {}),
           ...(sectionId ? { section_id: sectionId } : {}),
+          rank_by: rankBy,
         },
       });
       if (res.data?.url) {
@@ -128,6 +132,7 @@ export const TenantExamMarkLedgerPage: React.FC = () => {
           ...(semesterId ? { semester_id: semesterId } : {}),
           ...(batchId ? { batch_id: batchId } : {}),
           ...(sectionId ? { section_id: sectionId } : {}),
+          rank_by: rankBy,
         },
       });
       if (res.data?.url) {
@@ -147,7 +152,14 @@ export const TenantExamMarkLedgerPage: React.FC = () => {
 
   const ledger = ledgerQuery.data;
   const subjects: any[] = ledger?.subjects || [];
-  const rows: any[] = ledger?.rows || [];
+  const rawRows: any[] = ledger?.rows || [];
+  const rows = useMemo(() => {
+    const q = studentSearch.trim().toLowerCase();
+    if (!q) return rawRows;
+    return rawRows.filter((r: any) =>
+      `${r.full_name_en || ''} ${r.roll_number || ''} ${r.student_number || ''}`.toLowerCase().includes(q),
+    );
+  }, [rawRows, studentSearch]);
   const subjectSummaries: any[] = ledger?.subject_summaries || [];
   const summary = ledger?.summary || { total_students: 0, passed_count: 0, ng_fail_count: 0, pass_pct: 0, highest_pct: 0 };
 
@@ -254,6 +266,23 @@ export const TenantExamMarkLedgerPage: React.FC = () => {
               onChange={setSectionId}
               options={filteredSections.map((s) => ({ value: s.id, label: s.name }))}
             />
+            <Select
+              style={{ width: 185 }}
+              value={rankBy}
+              onChange={(v) => setRankBy(v)}
+              options={[
+                { value: 'gpa', label: 'Rank by GPA (Tie: %)' },
+                { value: 'percentage', label: 'Rank by Total %' },
+              ]}
+            />
+            <Input
+              allowClear
+              prefix={<SearchOutlined style={{ color: '#94A3B8' }} />}
+              placeholder="Search student name, roll, or code..."
+              style={{ width: 250 }}
+              value={studentSearch}
+              onChange={(e) => setStudentSearch(e.target.value)}
+            />
           </div>
         </AnimatedCard>
 
@@ -319,80 +348,87 @@ export const TenantExamMarkLedgerPage: React.FC = () => {
                       </div>
                     ),
                   },
-                  ...subjects.map((sub: any) => ({
-                    title: (
-                      <div style={{ textAlign: 'center' }}>
-                        <div style={{ fontWeight: 700 }}>{sub.course_code}</div>
-                        <div style={{ fontSize: 10.5, color: '#64748B', fontWeight: 400 }}>{sub.course_name}</div>
-                      </div>
-                    ),
-                    children: [
-                      {
-                        title: `TH (${sub.theory_full_marks})`,
-                        key: `th_${sub.id}`,
-                        width: 58,
-                        align: 'center' as const,
-                        onCell: (r: any) => {
-                          const c = r.subject_cells?.[String(sub.id)];
-                          const bad = c?.applicable && (c.is_th_absent || c.is_th_passed === false || (!c.is_passed && c.th === null));
-                          return bad ? { style: { backgroundColor: '#FEE2E2', color: '#B91C1C', fontWeight: 700 } } : {};
-                        },
-                        render: (_: unknown, r: any) => {
-                          const c = r.subject_cells?.[String(sub.id)];
-                          if (!c?.applicable) return '—';
-                          return c.is_th_absent ? 'AB.' : (c.th ?? '—');
-                        },
-                      },
-                      ...(sub.pr_enabled
-                        ? [
-                            {
-                              title: `PR (${sub.practical_full_marks})`,
-                              key: `pr_${sub.id}`,
-                              width: 58,
-                              align: 'center' as const,
-                              onCell: (r: any) => {
-                                const c = r.subject_cells?.[String(sub.id)];
-                                const bad = c?.applicable && (c.is_pr_absent || c.is_pr_passed === false || (!c.is_passed && c.pr === null));
-                                return bad ? { style: { backgroundColor: '#FEE2E2', color: '#B91C1C', fontWeight: 700 } } : {};
+                  ...subjects.map((sub: any) => {
+                    const thOn = Number(sub.theory_full_marks || 0) > 0;
+                    return {
+                      title: (
+                        <div style={{ textAlign: 'center', whiteSpace: 'normal', lineHeight: 1.2 }}>
+                          <div style={{ fontWeight: 700 }}>{sub.course_code}</div>
+                          <div style={{ fontSize: 10.5, color: '#64748B', fontWeight: 400 }}>{sub.course_name}</div>
+                        </div>
+                      ),
+                      children: [
+                        ...(thOn
+                          ? [
+                              {
+                                title: `TH (${sub.theory_full_marks})`,
+                                key: `th_${sub.id}`,
+                                width: 58,
+                                align: 'center' as const,
+                                onCell: (r: any) => {
+                                  const c = r.subject_cells?.[String(sub.id)];
+                                  const bad = c?.applicable && (c.is_th_absent || c.is_th_passed === false || (!c.is_passed && c.th === null));
+                                  return bad ? { style: { backgroundColor: '#FEE2E2', color: '#B91C1C', fontWeight: 700 } } : {};
+                                },
+                                render: (_: unknown, r: any) => {
+                                  const c = r.subject_cells?.[String(sub.id)];
+                                  if (!c?.applicable) return '—';
+                                  return c.is_th_absent ? 'AB.' : (c.th ?? '—');
+                                },
                               },
-                              render: (_: unknown, r: any) => {
-                                const c = r.subject_cells?.[String(sub.id)];
-                                if (!c?.applicable) return '—';
-                                return c.is_pr_absent ? 'AB.' : (c.pr ?? '—');
+                            ]
+                          : []),
+                        ...(sub.pr_enabled
+                          ? [
+                              {
+                                title: `PR (${sub.practical_full_marks})`,
+                                key: `pr_${sub.id}`,
+                                width: 58,
+                                align: 'center' as const,
+                                onCell: (r: any) => {
+                                  const c = r.subject_cells?.[String(sub.id)];
+                                  const bad = c?.applicable && (c.is_pr_absent || c.is_pr_passed === false || (!c.is_passed && c.pr === null));
+                                  return bad ? { style: { backgroundColor: '#FEE2E2', color: '#B91C1C', fontWeight: 700 } } : {};
+                                },
+                                render: (_: unknown, r: any) => {
+                                  const c = r.subject_cells?.[String(sub.id)];
+                                  if (!c?.applicable) return '—';
+                                  return c.is_pr_absent ? 'AB.' : (c.pr ?? '—');
+                                },
                               },
-                            },
-                          ]
-                        : []),
-                      {
-                        title: `TOT (${Number(sub.theory_full_marks || 0) + (sub.pr_enabled ? Number(sub.practical_full_marks || 0) : 0)})`,
-                        key: `tot_${sub.id}`,
-                        width: 62,
-                        align: 'center' as const,
-                        onCell: (r: any) => {
-                          const c = r.subject_cells?.[String(sub.id)];
-                          const bad = c?.applicable && !c.is_passed;
-                          return bad ? { style: { backgroundColor: '#FEE2E2', color: '#B91C1C', fontWeight: 700 } } : {};
+                            ]
+                          : []),
+                        {
+                          title: `TOT (${(thOn ? Number(sub.theory_full_marks || 0) : 0) + (sub.pr_enabled ? Number(sub.practical_full_marks || 0) : 0)})`,
+                          key: `tot_${sub.id}`,
+                          width: 62,
+                          align: 'center' as const,
+                          onCell: (r: any) => {
+                            const c = r.subject_cells?.[String(sub.id)];
+                            const bad = c?.applicable && !c.is_passed;
+                            return bad ? { style: { backgroundColor: '#FEE2E2', color: '#B91C1C', fontWeight: 700 } } : {};
+                          },
+                          render: (_: unknown, r: any) => {
+                            const c = r.subject_cells?.[String(sub.id)];
+                            if (!c?.applicable) return '—';
+                            if ((!thOn || c.is_th_absent) && (!sub.pr_enabled || c.is_pr_absent)) return 'AB.';
+                            return <strong>{c.total ?? '—'}</strong>;
+                          },
                         },
-                        render: (_: unknown, r: any) => {
-                          const c = r.subject_cells?.[String(sub.id)];
-                          if (!c?.applicable) return '—';
-                          if (c.is_th_absent && (!sub.pr_enabled || c.is_pr_absent)) return 'AB.';
-                          return <strong>{c.total ?? '—'}</strong>;
+                        {
+                          title: 'GR',
+                          key: `gr_${sub.id}`,
+                          width: 55,
+                          align: 'center' as const,
+                          render: (_: unknown, r: any) => {
+                            const c = r.subject_cells?.[String(sub.id)];
+                            if (!c?.applicable) return '—';
+                            return <Tag color={c.is_passed ? 'green' : 'red'} style={{ margin: 0 }}>{c.grade_letter}</Tag>;
+                          },
                         },
-                      },
-                      {
-                        title: 'GR',
-                        key: `gr_${sub.id}`,
-                        width: 55,
-                        align: 'center' as const,
-                        render: (_: unknown, r: any) => {
-                          const c = r.subject_cells?.[String(sub.id)];
-                          if (!c?.applicable) return '—';
-                          return <Tag color={c.is_passed ? 'green' : 'red'} style={{ margin: 0 }}>{c.grade_letter}</Tag>;
-                        },
-                      },
-                    ],
-                  })),
+                      ],
+                    };
+                  }),
                   {
                     title: 'Total',
                     dataIndex: 'total_obtained',
