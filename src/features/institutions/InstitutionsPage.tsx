@@ -307,6 +307,22 @@ export const InstitutionsPage: React.FC = () => {
               ),
             },
             {
+              title: 'School Usage & Counts',
+              render: (_, r: any) => (
+                <Space size={4} wrap>
+                  <Tag color="blue" style={{ margin: 0 }}>
+                    {r.stats?.students_count ?? 0} Students
+                  </Tag>
+                  <Tag color="cyan" style={{ margin: 0 }}>
+                    {r.stats?.instructors_count ?? 0} Teachers
+                  </Tag>
+                  <Tag color="gold" style={{ margin: 0 }}>
+                    {r.stats?.db_size_mb !== null && r.stats?.db_size_mb !== undefined ? `${r.stats.db_size_mb} MB` : '—'}
+                  </Tag>
+                </Space>
+              ),
+            },
+            {
               title: 'Status',
               dataIndex: 'status',
               render: (s: string) => <StatusBadge status={s} />,
@@ -330,8 +346,8 @@ export const InstitutionsPage: React.FC = () => {
                   >
                     Edit
                   </Button>
-                  <Button size="small" icon={<EyeOutlined />} onClick={() => setSelectedId(r.id)}>
-                    Manage
+                  <Button size="small" type="primary" ghost icon={<EyeOutlined />} onClick={() => setSelectedId(r.id)}>
+                    Details
                   </Button>
                 </Space>
               ),
@@ -604,44 +620,39 @@ export const InstitutionsPage: React.FC = () => {
                   marginBottom: 16,
                 }}
               >
-                <Typography.Text strong style={{ display: 'block', marginBottom: 10 }}>
-                  Live School & Database Summary
+                <Typography.Text strong style={{ display: 'block', marginBottom: 12, color: '#021D6E' }}>
+                  Live School &amp; Database Summary
                 </Typography.Text>
-                <Row gutter={[12, 12]}>
-                  <Col span={6}>
-                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Students</div>
-                    <div style={{ fontSize: 18, fontWeight: 700, color: '#032DA1' }}>{detail.stats.students_count ?? 0}</div>
-                  </Col>
-                  <Col span={6}>
-                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Teachers</div>
-                    <div style={{ fontSize: 18, fontWeight: 700, color: '#0D9488' }}>{detail.stats.instructors_count ?? 0}</div>
-                  </Col>
-                  <Col span={6}>
-                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Staff</div>
-                    <div style={{ fontSize: 18, fontWeight: 700, color: '#7C3AED' }}>{detail.stats.staff_count ?? 0}</div>
-                  </Col>
-                  <Col span={6}>
-                    <div style={{ fontSize: 11.5, color: '#64748B' }}>DB Size</div>
-                    <div style={{ fontSize: 18, fontWeight: 700, color: '#D97706' }}>
-                      {detail.stats.db_size_mb !== null && detail.stats.db_size_mb !== undefined ? `${detail.stats.db_size_mb} MB` : '—'}
-                    </div>
-                  </Col>
-                  <Col span={6}>
-                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Programs</div>
-                    <div style={{ fontSize: 15, fontWeight: 600 }}>{detail.stats.programs_count ?? 0}</div>
-                  </Col>
-                  <Col span={6}>
-                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Courses</div>
-                    <div style={{ fontSize: 15, fontWeight: 600 }}>{detail.stats.courses_count ?? 0}</div>
-                  </Col>
-                  <Col span={6}>
-                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Exams</div>
-                    <div style={{ fontSize: 15, fontWeight: 600 }}>{detail.stats.exams_count ?? 0}</div>
-                  </Col>
-                  <Col span={6}>
-                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Portal Users</div>
-                    <div style={{ fontSize: 15, fontWeight: 600 }}>{detail.stats.users_count ?? 0}</div>
-                  </Col>
+                <Row gutter={[10, 10]}>
+                  {[
+                    { label: 'Students', val: detail.stats.students_count ?? 0, color: '#032DA1', bg: '#EEF2FF' },
+                    { label: 'Teachers', val: detail.stats.instructors_count ?? 0, color: '#0D9488', bg: '#F0FDFA' },
+                    { label: 'Staff', val: detail.stats.staff_count ?? 0, color: '#7C3AED', bg: '#F5F3FF' },
+                    {
+                      label: 'DB Size',
+                      val: detail.stats.db_size_mb !== null && detail.stats.db_size_mb !== undefined ? `${detail.stats.db_size_mb} MB` : '—',
+                      color: '#D97706',
+                      bg: '#FFFBEB',
+                    },
+                    { label: 'Programs', val: detail.stats.programs_count ?? 0, color: '#1E293B', bg: '#FFFFFF' },
+                    { label: 'Courses', val: detail.stats.courses_count ?? 0, color: '#1E293B', bg: '#FFFFFF' },
+                    { label: 'Exams', val: detail.stats.exams_count ?? 0, color: '#1E293B', bg: '#FFFFFF' },
+                    { label: 'Portal Users', val: detail.stats.users_count ?? 0, color: '#1E293B', bg: '#FFFFFF' },
+                  ].map((item) => (
+                    <Col xs={12} sm={6} key={item.label}>
+                      <div
+                        style={{
+                          background: item.bg,
+                          border: '1px solid #E2E8F0',
+                          borderRadius: 10,
+                          padding: '10px 12px',
+                        }}
+                      >
+                        <div style={{ fontSize: 11, color: '#64748B', fontWeight: 500 }}>{item.label}</div>
+                        <div style={{ fontSize: 17, fontWeight: 700, color: item.color, marginTop: 2 }}>{item.val}</div>
+                      </div>
+                    </Col>
+                  ))}
                 </Row>
               </div>
             )}
