@@ -226,10 +226,10 @@ export const TenantCertificatesPage: React.FC = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
           <div>
             <Typography.Title level={4} style={{ margin: 0, color: '#0F172A' }}>
-              Student Certificates (mPDF)
+              Student Certificates
             </Typography.Title>
             <Typography.Text type="secondary">
-              Issue &amp; print Leaving/Character, Transfer, Achievement, and ECA Certificates in A4 Landscape mPDF format.
+              Issue &amp; print Leaving/Character, Transfer, Achievement, and ECA Certificates in A4 Landscape PDF format.
             </Typography.Text>
           </div>
           <Space>

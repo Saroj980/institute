@@ -307,7 +307,34 @@ export const ExcelMarksEntrySheet: React.FC<Props> = ({ exams, onDownloadMarkshe
     saveEntriesMutation.mutate(entries);
   };
 
+  const hasInvalidMarks = filteredStudents.some((st) =>
+    subjects.some((sub) => {
+      const cell = cellMap[`${st.student_profile_id}_${sub.id}`];
+      if (!cell) return false;
+      const thAbs = Boolean(cell.is_absent || cell.is_theory_absent);
+      const prAbs = Boolean(cell.is_absent || cell.is_practical_absent);
+      const thFull = Number(sub.theory_full_marks ?? 0);
+      const prFull = Number(sub.practical_full_marks ?? 0);
+      const thBad =
+        !thAbs &&
+        cell.theory_obtained !== null &&
+        cell.theory_obtained !== undefined &&
+        (Number(cell.theory_obtained) < 0 || (thFull > 0 && Number(cell.theory_obtained) > thFull));
+      const prBad =
+        !prAbs &&
+        sub.pr_enabled &&
+        cell.practical_obtained !== null &&
+        cell.practical_obtained !== undefined &&
+        (Number(cell.practical_obtained) < 0 || (prFull > 0 && Number(cell.practical_obtained) > prFull));
+      return thBad || prBad;
+    })
+  );
+
   const handleSaveAll = () => {
+    if (hasInvalidMarks) {
+      notify.error('Invalid Marks', 'Some marks exceed the maximum full marks or are below 0. Fix highlighted cells first.');
+      return;
+    }
     const entries = buildEntriesForStudents(filteredStudents);
     if (entries.length === 0) {
       notify.info('No Marks Entered', 'Enter marks in at least one cell before saving.');
@@ -384,7 +411,7 @@ export const ExcelMarksEntrySheet: React.FC<Props> = ({ exams, onDownloadMarkshe
             type="primary"
             icon={<SaveOutlined />}
             loading={saveEntriesMutation.isPending && savingRowId === null}
-            disabled={!activeExamId || filteredStudents.length === 0 || subjects.length === 0}
+            disabled={!activeExamId || filteredStudents.length === 0 || subjects.length === 0 || hasInvalidMarks}
             onClick={handleSaveAll}
           >
             Save All Marks

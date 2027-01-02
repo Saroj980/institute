@@ -738,7 +738,7 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
             {meta.title}
           </Typography.Title>
           <Typography.Text type="secondary">
-            Step {currentStep + 1} of {wizardSteps.length} • Published {category} schema (v{activeVersion?.version_number || 1})
+            Step {currentStep + 1} of {wizardSteps.length}
           </Typography.Text>
         </div>
       </div>

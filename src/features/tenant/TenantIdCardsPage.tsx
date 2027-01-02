@@ -161,7 +161,7 @@ export const TenantIdCardsPage: React.FC = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
           <div>
             <Typography.Title level={4} style={{ margin: 0, color: '#0F172A' }}>
-              ID Cards Generator (mPDF)
+              ID Cards Generator
             </Typography.Title>
             <Typography.Text type="secondary">
               Generate CR80 (58×86mm) or A4 Grid printable ID cards with QR code for Students, Instructors, and Staff.
