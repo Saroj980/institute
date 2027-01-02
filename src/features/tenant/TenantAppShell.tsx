@@ -306,8 +306,10 @@ export const TenantAppShell: React.FC<{ children: React.ReactNode }> = ({ childr
           style={{
             background: '#ffffff',
             borderRight: '1px solid #E6ECF8',
-            position: 'sticky',
+            position: 'fixed',
+            left: 0,
             top: 0,
+            bottom: 0,
             height: '100vh',
             overflowY: 'auto',
             overflowX: 'hidden',
@@ -335,7 +337,14 @@ export const TenantAppShell: React.FC<{ children: React.ReactNode }> = ({ childr
         </Sider>
       )}
 
-      <Layout style={{ background: 'transparent', minWidth: 0 }}>
+      <Layout
+        style={{
+          background: 'transparent',
+          minWidth: 0,
+          marginLeft: isMobile ? 0 : collapsed ? 76 : 250,
+          transition: 'margin-left 0.2s',
+        }}
+      >
         <Header
           style={{
             height: 70,

@@ -167,11 +167,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           style={{
             background: '#ffffff',
             borderRight: '1px solid #E6ECF8',
-            position: 'sticky',
+            position: 'fixed',
+            left: 0,
             top: 0,
+            bottom: 0,
             height: '100vh',
             overflowY: 'auto',
             overflowX: 'hidden',
+            zIndex: 100,
           }}
         >
           <div
@@ -195,7 +198,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </Sider>
       )}
 
-      <Layout style={{ background: '#f7f8fb', minWidth: 0 }}>
+      <Layout
+        style={{
+          background: '#f7f8fb',
+          minWidth: 0,
+          marginLeft: isMobile ? 0 : collapsed ? 76 : 245,
+          transition: 'margin-left 0.2s',
+        }}
+      >
         <Header
           style={{
             height: 70,
