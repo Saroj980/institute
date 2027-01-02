@@ -48,13 +48,16 @@ const ACADEMIC_HEADERS: Record<string, { title: string; subtitle: string }> = {
   semesters: { title: 'Semesters & Phases', subtitle: 'Configure program-wise semesters, terms, or training phases.' },
   courses: { title: 'Curriculum & Subjects', subtitle: 'Manage program subjects, credit hours, and theory/practical structure.' },
   intakes: { title: 'Intakes (Admission Cycles)', subtitle: 'Create admission intakes linked to a Program and Academic Year.' },
-  batches: { title: 'Batches & Shifts', subtitle: 'Manage batches under intakes with shift, seat capacity, and configuration summary.' },
-  sections: { title: 'Shifts, Student Groups & Routines', subtitle: 'Manage parallel class sections, shifts, and Sun–Fri weekly routines.' },
+  batches: { title: 'Batches', subtitle: 'Manage program batches with academic year, intake cycle, and seat capacity.' },
+  sections: { title: 'Shifts & Student Groups', subtitle: 'Manage parallel class shifts (Morning/Day/Evening), student groups, and weekly routines.' },
 };
 
 export const TenantAcademicsPage: React.FC<Props> = ({ defaultTab = 'sessions', dedicated = true }) => {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'sessions' | 'semesters' | 'courses' | 'intakes' | 'batches' | 'sections'>(defaultTab);
+  useEffect(() => {
+    setActiveTab(defaultTab);
+  }, [defaultTab]);
   const [programFilter, setProgramFilter] = useState<number | undefined>();
   const [semesterFilter, setSemesterFilter] = useState<number | undefined>();
   const [cycleFilter, setCycleFilter] = useState<string | undefined>();
@@ -467,7 +470,7 @@ export const TenantAcademicsPage: React.FC<Props> = ({ defaultTab = 'sessions', 
                   setEditingCourse(null);
                   courseForm.resetFields();
                   courseForm.setFieldsValue({
-                    program_id: programFilter || programs[0]?.id,
+                    program_id: programFilter || undefined,
                     semester_id: semesterFilter || undefined,
                     academic_session_id: typeof courseSessionFilter === 'number' ? courseSessionFilter : undefined,
                     course_type: 'both',

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ApartmentOutlined,
   AuditOutlined,
   BankOutlined,
   BarChartOutlined,
@@ -29,7 +30,9 @@ import {
   Avatar,
   Badge,
   Button,
+  Drawer,
   Dropdown,
+  Grid,
   Input,
   Layout,
   Menu,
@@ -62,7 +65,8 @@ const ROUTE_META: Record<string, { title: string; section: string; groupKey?: st
   '/app/module/semesters': { title: 'Semesters & Phases', section: 'Academic', groupKey: 'academic' },
   '/app/module/courses': { title: 'Curriculum & Subjects', section: 'Academic', groupKey: 'academic' },
   '/app/module/intakes': { title: 'Intakes', section: 'Academic', groupKey: 'academic' },
-  '/app/module/batches': { title: 'Batches & Shifts', section: 'Academic', groupKey: 'academic' },
+  '/app/module/batches': { title: 'Batches', section: 'Academic', groupKey: 'academic' },
+  '/app/module/shifts': { title: 'Shifts & Student Groups', section: 'Academic', groupKey: 'academic' },
   '/app/module/sections': { title: 'Shifts & Groups', section: 'Academic', groupKey: 'academic' },
   '/app/module/attendance': { title: 'Students Attendance', section: 'Attendance', groupKey: 'attendance' },
   '/app/module/attendance/students': { title: 'Students Attendance', section: 'Attendance', groupKey: 'attendance' },
@@ -94,9 +98,12 @@ const ROUTE_META: Record<string, { title: string; section: string; groupKey?: st
 
 export const TenantAppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [quickJump, setQuickJump] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
+  const screens = Grid.useBreakpoint();
+  const isMobile = screens.md === false;
   const { institution, user, branches, activeBranchId, setActiveBranchId, logout } = useTenantAuth();
 
   const currentMeta = useMemo(
@@ -145,7 +152,8 @@ export const TenantAppShell: React.FC<{ children: React.ReactNode }> = ({ childr
         { key: '/app/module/semesters', icon: <ControlOutlined />, label: 'Semesters & Phases' },
         { key: '/app/module/courses', icon: <BookOutlined />, label: 'Curriculum & Subjects' },
         { key: '/app/module/intakes', icon: <CalendarOutlined />, label: 'Intakes' },
-        { key: '/app/module/batches', icon: <TeamOutlined />, label: 'Batches & Shifts' },
+        { key: '/app/module/batches', icon: <TeamOutlined />, label: 'Batches' },
+        { key: '/app/module/shifts', icon: <ApartmentOutlined />, label: 'Shifts & Groups' },
         { key: '/app/module/sections', icon: <BranchesOutlined />, label: 'Shifts & Groups' },
       ],
     },
@@ -247,83 +255,109 @@ export const TenantAppShell: React.FC<{ children: React.ReactNode }> = ({ childr
     },
   ];
 
+  const sidebarMenu = (
+    <div style={{ padding: '10px 6px 24px' }}>
+      <Menu
+        className="esk-sidebar-menu"
+        theme="light"
+        mode="inline"
+        selectedKeys={[location.pathname]}
+        openKeys={!isMobile && collapsed ? [] : openKeys}
+        onOpenChange={(keys) => setOpenKeys(keys)}
+        items={menuItems}
+        onClick={({ key }) => {
+          if (key.startsWith('/')) {
+            navigate(key);
+            if (isMobile) setMobileDrawerOpen(false);
+          }
+        }}
+      />
+    </div>
+  );
+
   return (
     <Layout style={{ minHeight: '100vh', background: '#F4F7FC' }}>
-      <Sider
-        collapsible
-        collapsed={collapsed}
-        onCollapse={setCollapsed}
-        trigger={null}
-        width={250}
-        collapsedWidth={76}
-        theme="light"
-        style={{
-          background: '#ffffff',
-          borderRight: '1px solid #E6ECF8',
-          position: 'sticky',
-          top: 0,
-          height: '100vh',
-          overflowY: 'auto',
-          overflowX: 'hidden',
-          zIndex: 100,
-        }}
-      >
-        <div
+      {isMobile ? (
+        <Drawer
+          placement="left"
+          open={mobileDrawerOpen}
+          onClose={() => setMobileDrawerOpen(false)}
+          width={260}
+          styles={{ body: { padding: 0 } }}
+          title={
+            <img
+              src="/assets/logo.png"
+              alt="BBLearn+"
+              style={{ height: 28, objectFit: 'contain' }}
+            />
+          }
+        >
+          {sidebarMenu}
+        </Drawer>
+      ) : (
+        <Sider
+          collapsible
+          collapsed={collapsed}
+          onCollapse={setCollapsed}
+          trigger={null}
+          width={250}
+          collapsedWidth={76}
+          theme="light"
           style={{
-            height: 68,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: collapsed ? 'center' : 'flex-start',
-            padding: collapsed ? '0 12px' : '0 20px',
-            borderBottom: '1px solid #f7f8fb',
+            background: '#ffffff',
+            borderRight: '1px solid #E6ECF8',
+            position: 'sticky',
+            top: 0,
+            height: '100vh',
+            overflowY: 'auto',
+            overflowX: 'hidden',
+            zIndex: 100,
           }}
         >
-          <img
-            src={collapsed ? '/assets/fav.png' : '/assets/logo.png'}
-            alt="BBLearn+"
-            style={{ height: collapsed ? 28 : 34, objectFit: 'contain' }}
-          />
-        </div>
-
-        <div style={{ padding: '10px 6px 24px' }}>
-          <Menu
-            className="esk-sidebar-menu"
-            theme="light"
-            mode="inline"
-            selectedKeys={[location.pathname]}
-            openKeys={collapsed ? [] : openKeys}
-            onOpenChange={(keys) => setOpenKeys(keys)}
-            items={menuItems}
-            onClick={({ key }) => {
-              if (key.startsWith('/')) {
-                navigate(key);
-              }
+          <div
+            style={{
+              height: 68,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: collapsed ? 'center' : 'flex-start',
+              padding: collapsed ? '0 12px' : '0 20px',
+              borderBottom: '1px solid #f7f8fb',
             }}
-          />
-        </div>
-      </Sider>
+          >
+            <img
+              src={collapsed ? '/assets/fav.png' : '/assets/logo.png'}
+              alt="BBLearn+"
+              style={{ height: collapsed ? 28 : 34, objectFit: 'contain' }}
+            />
+          </div>
 
-      <Layout style={{ background: 'transparent' }}>
+          {sidebarMenu}
+        </Sider>
+      )}
+
+      <Layout style={{ background: 'transparent', minWidth: 0 }}>
         <Header
           style={{
             height: 70,
-            padding: '0 28px',
+            padding: isMobile ? '0 12px' : '0 28px',
             background: '#ffffff',
             borderBottom: 'none',
             boxShadow: '0 2px 14px rgba(2, 29, 110, 0.05)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: 8,
             position: 'sticky',
             top: 0,
             zIndex: 90,
+            overflow: 'hidden',
           }}
         >
-          <Space size={12} align="center" style={{ lineHeight: 'normal' }}>
+          <Space size={isMobile ? 8 : 12} align="center" style={{ lineHeight: 'normal', minWidth: 0 }}>
             <Button
               type="text"
-              icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-              onClick={() => setCollapsed(!collapsed)}
+              icon={isMobile ? <MenuUnfoldOutlined /> : collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              onClick={() => (isMobile ? setMobileDrawerOpen(true) : setCollapsed(!collapsed))}
               style={{
                 color: '#021D6E',
                 fontSize: 16,
@@ -334,19 +368,21 @@ export const TenantAppShell: React.FC<{ children: React.ReactNode }> = ({ childr
                 justifyContent: 'center',
               }}
             />
-            <Input
-              className="esk-header-search"
-              prefix={<SearchOutlined style={{ color: '#64748B' }} />}
-              placeholder="Jump to module..."
-              value={quickJump}
-              onChange={(e) => setQuickJump(e.target.value)}
-              onPressEnter={() => handleQuickJump(quickJump)}
-              style={{ width: 210, height: 34 }}
-              allowClear
-            />
+            {!isMobile && (
+              <Input
+                className="esk-header-search"
+                prefix={<SearchOutlined style={{ color: '#64748B' }} />}
+                placeholder="Jump to module..."
+                value={quickJump}
+                onChange={(e) => setQuickJump(e.target.value)}
+                onPressEnter={() => handleQuickJump(quickJump)}
+                style={{ width: 210, height: 34 }}
+                allowClear
+              />
+            )}
             {branches.length > 0 && (
               <Select
-                style={{ width: 215, height: 34 }}
+                style={{ width: isMobile ? 135 : 215, height: 34 }}
                 value={activeBranchId ?? undefined}
                 onChange={setActiveBranchId}
                 options={branches.map((b) => ({
@@ -357,21 +393,23 @@ export const TenantAppShell: React.FC<{ children: React.ReactNode }> = ({ childr
             )}
           </Space>
 
-          <Space size={16} align="center" style={{ lineHeight: 'normal' }}>
-            <Tag
-              style={{
-                borderRadius: 8,
-                margin: 0,
-                background: '#EEF3FF',
-                color: '#032DA1',
-                border: '1px solid #D5DFF2',
-                fontWeight: 600,
-                padding: '3px 10px',
-              }}
-              icon={<CalendarOutlined />}
-            >
-              {formatBsDate(new Date(), false)} BS
-            </Tag>
+          <Space size={isMobile ? 8 : 16} align="center" style={{ lineHeight: 'normal', flexShrink: 0 }}>
+            {!isMobile && (
+              <Tag
+                style={{
+                  borderRadius: 8,
+                  margin: 0,
+                  background: '#EEF3FF',
+                  color: '#032DA1',
+                  border: '1px solid #D5DFF2',
+                  fontWeight: 600,
+                  padding: '3px 10px',
+                }}
+                icon={<CalendarOutlined />}
+              >
+                {formatBsDate(new Date(), false)} BS
+              </Tag>
+            )}
 
             <Badge count={0} showZero={false} color="#032DA1">
               <Button
@@ -395,26 +433,35 @@ export const TenantAppShell: React.FC<{ children: React.ReactNode }> = ({ childr
                 ],
               }}
             >
-              <Space style={{ cursor: 'pointer' }}>
+              <Space style={{ cursor: 'pointer', maxWidth: isMobile ? 40 : 210 }}>
                 <Avatar
                   size={34}
                   icon={<UserOutlined />}
-                  style={{ backgroundColor: '#032DA1' }}
+                  style={{ backgroundColor: '#032DA1', flexShrink: 0 }}
                 />
-                <div style={{ lineHeight: 1.2 }}>
-                  <Typography.Text strong style={{ display: 'block', fontSize: 13, color: '#021D6E' }}>
-                    {user?.name}
-                  </Typography.Text>
-                  <Typography.Text style={{ fontSize: 11, color: '#6b6b85' }}>
-                    {(user?.role || '').replace(/_/g, ' ')}
-                  </Typography.Text>
-                </div>
+                {!isMobile && (
+                  <div style={{ lineHeight: 1.2, minWidth: 0, maxWidth: 155 }}>
+                    <Typography.Text
+                      strong
+                      ellipsis
+                      style={{ display: 'block', fontSize: 13, color: '#021D6E', whiteSpace: 'nowrap' }}
+                    >
+                      {user?.name}
+                    </Typography.Text>
+                    <Typography.Text
+                      ellipsis
+                      style={{ display: 'block', fontSize: 11, color: '#6b6b85', whiteSpace: 'nowrap' }}
+                    >
+                      {(user?.role || '').replace(/_/g, ' ')}
+                    </Typography.Text>
+                  </div>
+                )}
               </Space>
             </Dropdown>
           </Space>
         </Header>
 
-        <Content style={{ flex: 1, padding: '24px 28px 24px', maxWidth: 1440, width: '100%', margin: '0 auto' }}>
+        <Content style={{ flex: 1, padding: isMobile ? '14px 12px 20px' : '24px 28px 24px', maxWidth: 1440, width: '100%', margin: '0 auto' }}>
           <div className="esk-breadcrumb-row">
             <h1 className="esk-breadcrumb-title">{currentMeta.title}</h1>
             <div className="esk-breadcrumb-trail">

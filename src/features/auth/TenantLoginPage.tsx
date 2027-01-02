@@ -4,17 +4,17 @@ import {
   ArrowRightOutlined,
   BankOutlined,
   CheckCircleFilled,
-  ControlOutlined,
   LockOutlined,
   MailOutlined,
   SearchOutlined,
   SettingOutlined,
 } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, AutoComplete, Button, Card, Checkbox, Divider, Form, Input, Space, Tag, Typography } from 'antd';
+import { Alert, AutoComplete, Button, Card, Checkbox, Form, Input, Space, Tag, Typography } from 'antd';
 import { motion } from 'framer-motion';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { tenantClient } from '../../shared/api/tenantClient';
+import { useAuth } from '../../shared/auth/AuthContext';
 import { useTenantAuth } from '../../shared/auth/TenantAuthContext';
 import { notify } from '../../widgets';
 import { AuthSplitLayout } from './AuthSplitLayout';
@@ -37,6 +37,7 @@ const TYPE_STYLE: Record<string, { bg: string; color: string; icon: React.ReactN
 
 export const TenantLoginPage: React.FC = () => {
   const { resolveInstitution, login } = useTenantAuth();
+  const { login: superAdminLogin } = useAuth();
   const navigate = useNavigate();
 
   const [mode, setMode] = useState<'login' | 'select'>('login');
@@ -77,20 +78,27 @@ export const TenantLoginPage: React.FC = () => {
       ).data.data,
   });
 
-  const handleLogin = async (values: { institution_code: string; email: string; password: string }) => {
-    if (!selectedInstitution) {
-      setError('Please search and select your institution from the suggestions.');
-      return;
-    }
+  const handleLogin = async (values: { institution_code?: string; email: string; password: string }) => {
     setError(null);
     setSubmitting(true);
     try {
+      if (!selectedInstitution || selectedInstitution.code === '__SUPERADMIN__') {
+        await superAdminLogin(values.email, values.password);
+        notify.success('Signed In', 'Welcome to BBLearn+ Super Admin Control Panel.');
+        navigate('/super-admin', { replace: true });
+        return;
+      }
       const resolved = await resolveInstitution(selectedInstitution.code);
       await login(resolved.code, values.email, values.password);
       notify.success('Institution Session Ready', `Signed in to ${resolved.name} (${resolved.code}).`);
       navigate('/app', { replace: true });
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Unable to sign in. Check institution code and credentials.');
+      setError(
+        err?.response?.data?.message ||
+          (!selectedInstitution
+            ? 'Unable to sign in. Select an institution or check your Super Admin credentials.'
+            : 'Unable to sign in. Check institution code and credentials.')
+      );
     } finally {
       setSubmitting(false);
     }
@@ -274,16 +282,18 @@ export const TenantLoginPage: React.FC = () => {
         <div style={{ marginBottom: 20 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
             <Tag color="cyan" icon={<BankOutlined />} style={{ borderRadius: 6, margin: 0 }}>
-              Institution Portal
+              Unified Portal Login
             </Tag>
             <Button type="link" size="small" onClick={() => setMode('select')} style={{ padding: 0 }}>
-              Browse All →
+              Browse Institutions →
             </Button>
           </div>
           <Typography.Title level={2} style={{ margin: '0 0 4px', fontSize: 28 }}>
             Welcome Back
           </Typography.Title>
-          <Typography.Text type="secondary">Sign in to your institution account</Typography.Text>
+          <Typography.Text type="secondary">
+            Select your institution, or leave blank for Platform Super Admin
+          </Typography.Text>
         </div>
 
         {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />}
@@ -298,16 +308,8 @@ export const TenantLoginPage: React.FC = () => {
           }}
         >
           <Form.Item
-            label="Search & Select Institution"
+            label="Institution (Optional for Super Admin)"
             name="institution_code"
-            rules={[
-              {
-                validator: () =>
-                  selectedInstitution
-                    ? Promise.resolve()
-                    : Promise.reject(new Error('Please search and select an institution from the list')),
-              },
-            ]}
             style={{ marginBottom: selectedInstitution ? 10 : 18 }}
           >
             <AutoComplete
@@ -417,13 +419,6 @@ export const TenantLoginPage: React.FC = () => {
             Sign In
           </Button>
         </Form>
-
-        <Divider style={{ margin: '20px 0 14px' }}>or switch portal</Divider>
-        <Link to="/super-admin/login">
-          <Button block size="large" icon={<ControlOutlined />} style={{ height: 44, borderRadius: 10 }}>
-            Super Admin Control Panel
-          </Button>
-        </Link>
       </Card>
     </AuthSplitLayout>
   );

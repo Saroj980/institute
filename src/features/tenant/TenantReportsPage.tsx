@@ -53,7 +53,7 @@ export const TenantReportsPage: React.FC = () => {
   const feeAssignments: any[] = feesQuery.data || [];
   const exams: any[] = examsQuery.data || [];
 
-  const totalAssignedFees = feeAssignments.reduce((acc, f) => acc + Number(f.amount || 0), 0);
+  const totalAssignedFees = feeAssignments.reduce((acc, f) => acc + Number(f.base_amount ?? f.amount ?? 0), 0);
   const totalDiscounts = feeAssignments.reduce((acc, f) => acc + Number(f.discount_amount || 0), 0);
   const netPayableFees = Math.max(0, totalAssignedFees - totalDiscounts);
 
@@ -171,7 +171,7 @@ export const TenantReportsPage: React.FC = () => {
                     loading={dashboardQuery.isLoading}
                     dataSource={programBreakdown}
                     pagination={false}
-                    locale={{ emptyText: <Empty description="No program enrollment data." /> }}
+                    locale={{ emptyText: dashboardQuery.isLoading ? <span /> : <Empty description="No program enrollment data." /> }}
                     columns={[
                       {
                         title: 'Program',
@@ -224,8 +224,10 @@ export const TenantReportsPage: React.FC = () => {
                   <Table
                     rowKey="branch_id"
                     size="small"
+                    loading={dashboardQuery.isLoading}
                     dataSource={branchBreakdown}
                     pagination={false}
+                    locale={{ emptyText: dashboardQuery.isLoading ? <span /> : <Empty description="No branch enrollment data." /> }}
                     columns={[
                       {
                         title: 'Branch',
@@ -264,10 +266,11 @@ export const TenantReportsPage: React.FC = () => {
                   loading={feesQuery.isLoading}
                   dataSource={feeAssignments}
                   pagination={{ pageSize: 12 }}
+                  locale={{ emptyText: feesQuery.isLoading ? <span /> : <Empty description="No fee assignments yet." /> }}
                   columns={[
                     { title: 'Student', dataIndex: 'student_name', render: (v: string) => <strong>{v || '—'}</strong> },
                     { title: 'Fee Type', dataIndex: 'fee_type_name' },
-                    { title: 'Amount', dataIndex: 'amount', render: (v: number) => `NPR ${Number(v || 0).toLocaleString()}` },
+                    { title: 'Amount', dataIndex: 'base_amount', render: (v: number, r: any) => `NPR ${Number(v ?? r.amount ?? 0).toLocaleString()}` },
                     { title: 'Discount', dataIndex: 'discount_amount', render: (v: number) => `NPR ${Number(v || 0).toLocaleString()}` },
                     { title: 'Status', dataIndex: 'status', render: (s: string) => <Tag>{s}</Tag> },
                   ]}
@@ -284,6 +287,7 @@ export const TenantReportsPage: React.FC = () => {
                   loading={examsQuery.isLoading}
                   dataSource={exams}
                   pagination={{ pageSize: 12 }}
+                  locale={{ emptyText: examsQuery.isLoading ? <span /> : <Empty description="No exams found." /> }}
                   columns={[
                     { title: 'Code', dataIndex: 'code', render: (v: string) => <code>{v}</code> },
                     { title: 'Exam Name', dataIndex: 'name', render: (v: string) => <strong>{v}</strong> },

@@ -158,12 +158,22 @@ export const ExamSubjectsSetupPanel: React.FC<Props> = ({
     const mapped: SubjectSetupRow[] = courses.map((c: any, idx: number) => {
       const full = Number(c.full_marks ?? 100);
       const pass = Number(c.pass_marks ?? 40);
+      const hasExplicitSplit =
+        c.theory_full_marks != null ||
+        c.theory_pass_marks != null ||
+        c.practical_full_marks != null ||
+        c.practical_pass_marks != null;
       let thFull = 0;
       let thPass = 0;
       let prFull = 0;
       let prPass = 0;
 
-      if (c.course_type === 'theory') {
+      if (hasExplicitSplit) {
+        thFull = Number(c.theory_full_marks ?? 0);
+        thPass = Number(c.theory_pass_marks ?? 0);
+        prFull = Number(c.practical_full_marks ?? 0);
+        prPass = Number(c.practical_pass_marks ?? 0);
+      } else if (c.course_type === 'theory') {
         thFull = full;
         thPass = pass;
       } else if (c.course_type === 'practical' || c.course_type === 'project') {

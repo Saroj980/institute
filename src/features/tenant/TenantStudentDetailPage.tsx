@@ -50,7 +50,8 @@ export const TenantStudentDetailPage: React.FC = () => {
   const primaryEnrollment = enrollments[0];
 
   const totalFeeNet = fees.reduce(
-    (sum: number, f: any) => sum + Math.max(0, Number(f.amount || 0) - Number(f.discount_amount || 0)),
+    (sum: number, f: any) =>
+      sum + Number(f.net_amount ?? Math.max(0, Number(f.base_amount ?? f.amount ?? 0) - Number(f.discount_amount || 0))),
     0
   );
 
@@ -287,12 +288,14 @@ export const TenantStudentDetailPage: React.FC = () => {
                       locale={{ emptyText: <Empty description="No fee assignments or invoices yet." /> }}
                       columns={[
                         { title: 'Fee Type / Structure', render: (_: any, f: any) => f.fee_type_name || f.structure_name || `Fee #${f.id}` },
-                        { title: 'Amount', dataIndex: 'amount', render: (v: any) => `NPR ${Number(v || 0).toLocaleString()}` },
+                        { title: 'Amount', dataIndex: 'base_amount', render: (v: any, f: any) => `NPR ${Number(v ?? f.amount ?? 0).toLocaleString()}` },
                         { title: 'Discount', dataIndex: 'discount_amount', render: (v: any) => `NPR ${Number(v || 0).toLocaleString()}` },
                         {
                           title: 'Net Payable',
                           render: (_: any, f: any) => (
-                            <strong>NPR {Math.max(0, Number(f.amount || 0) - Number(f.discount_amount || 0)).toLocaleString()}</strong>
+                            <strong>
+                              NPR {Number(f.net_amount ?? Math.max(0, Number(f.base_amount ?? f.amount ?? 0) - Number(f.discount_amount || 0))).toLocaleString()}
+                            </strong>
                           ),
                         },
                         { title: 'Status', dataIndex: 'status', render: (st: string) => <StatusBadge status={st || 'active'} /> },
@@ -369,9 +372,18 @@ export const TenantStudentDetailPage: React.FC = () => {
                         locale={{ emptyText: <Empty description="No guardians linked." /> }}
                         columns={[
                           { title: 'Name', dataIndex: 'full_name_en', render: (n: string) => <strong>{n}</strong> },
-                          { title: 'Relation', dataIndex: 'relationship_type', render: (r: string) => <Tag>{r}</Tag> },
-                          { title: 'Phone', dataIndex: 'primary_phone' },
-                          { title: 'Email', dataIndex: 'primary_email', render: (e: string) => e || '—' },
+                          {
+                            title: 'Relation',
+                            render: (_: any, g: any) => <Tag>{g.relationship || g.relationship_type || 'guardian'}</Tag>,
+                          },
+                          {
+                            title: 'Phone',
+                            render: (_: any, g: any) => g.phone || g.primary_phone || '—',
+                          },
+                          {
+                            title: 'Email',
+                            render: (_: any, g: any) => g.email || g.primary_email || '—',
+                          },
                         ]}
                       />
                       <Table

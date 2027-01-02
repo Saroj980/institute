@@ -594,6 +594,58 @@ export const InstitutionsPage: React.FC = () => {
               )}
             </Space>
 
+            {detail.stats && (
+              <div
+                style={{
+                  background: '#F8FAFC',
+                  border: '1px solid #E2E8F0',
+                  borderRadius: 12,
+                  padding: 14,
+                  marginBottom: 16,
+                }}
+              >
+                <Typography.Text strong style={{ display: 'block', marginBottom: 10 }}>
+                  Live School & Database Summary
+                </Typography.Text>
+                <Row gutter={[12, 12]}>
+                  <Col span={6}>
+                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Students</div>
+                    <div style={{ fontSize: 18, fontWeight: 700, color: '#032DA1' }}>{detail.stats.students_count ?? 0}</div>
+                  </Col>
+                  <Col span={6}>
+                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Teachers</div>
+                    <div style={{ fontSize: 18, fontWeight: 700, color: '#0D9488' }}>{detail.stats.instructors_count ?? 0}</div>
+                  </Col>
+                  <Col span={6}>
+                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Staff</div>
+                    <div style={{ fontSize: 18, fontWeight: 700, color: '#7C3AED' }}>{detail.stats.staff_count ?? 0}</div>
+                  </Col>
+                  <Col span={6}>
+                    <div style={{ fontSize: 11.5, color: '#64748B' }}>DB Size</div>
+                    <div style={{ fontSize: 18, fontWeight: 700, color: '#D97706' }}>
+                      {detail.stats.db_size_mb !== null && detail.stats.db_size_mb !== undefined ? `${detail.stats.db_size_mb} MB` : '—'}
+                    </div>
+                  </Col>
+                  <Col span={6}>
+                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Programs</div>
+                    <div style={{ fontSize: 15, fontWeight: 600 }}>{detail.stats.programs_count ?? 0}</div>
+                  </Col>
+                  <Col span={6}>
+                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Courses</div>
+                    <div style={{ fontSize: 15, fontWeight: 600 }}>{detail.stats.courses_count ?? 0}</div>
+                  </Col>
+                  <Col span={6}>
+                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Exams</div>
+                    <div style={{ fontSize: 15, fontWeight: 600 }}>{detail.stats.exams_count ?? 0}</div>
+                  </Col>
+                  <Col span={6}>
+                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Portal Users</div>
+                    <div style={{ fontSize: 15, fontWeight: 600 }}>{detail.stats.users_count ?? 0}</div>
+                  </Col>
+                </Row>
+              </div>
+            )}
+
             <Descriptions bordered size="small" column={1} style={{ marginBottom: 20 }}>
               <Descriptions.Item label="UUID"><code>{detail.uuid}</code></Descriptions.Item>
               <Descriptions.Item label="Type">{detail.type?.name}</Descriptions.Item>

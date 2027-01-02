@@ -133,13 +133,15 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
       const firstName = parts[0] || 'Unknown';
       const lastName = parts.length > 1 ? parts.slice(1).join(' ') : '-';
 
-      const dobRaw = fMap.dob_ad || fMap.date_of_birth;
+      const dobRaw = fMap.dob || fMap.dob_ad || fMap.date_of_birth;
       const dobAd =
         dobRaw && typeof dobRaw === 'object' && 'ad' in dobRaw
           ? dobRaw.ad || null
           : dobRaw && typeof dobRaw.format === 'function'
             ? dobRaw.format('YYYY-MM-DD')
-            : null;
+            : typeof dobRaw === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dobRaw)
+              ? dobRaw.slice(0, 10)
+              : null;
       const dobBs =
         dobRaw && typeof dobRaw === 'object' && 'bs' in dobRaw
           ? dobRaw.bs || (dobAd ? formatBsCompact(dobAd) : null)
@@ -150,14 +152,17 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
       const knownSystemKeys = new Set([
         'full_name_en',
         'full_name_np',
+        'dob',
         'dob_ad',
         'date_of_birth',
         'gender',
         'mobile_number',
         'email',
         'iemis_number',
+        'citizenship_number',
         'guardian_name',
         'guardian_mobile',
+        'guardian_relation',
       ]);
 
       const dynamicFields: Record<string, any> = {};
@@ -175,6 +180,7 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
         const admissionPayload = {
           branch_id: vals.branch_id,
           program_id: vals.program_id,
+          academic_session_id: vals.academic_session_id || null,
           intake_id: vals.intake_id || null,
           batch_id: vals.batch_id || null,
           section_id: vals.section_id || null,
@@ -203,6 +209,7 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
         profile_category: category,
         branch_id: vals.branch_id,
         program_id: vals.program_id || null,
+        academic_session_id: vals.academic_session_id || null,
         intake_id: vals.intake_id || null,
         batch_id: vals.batch_id || null,
         section_id: vals.section_id || null,
@@ -222,11 +229,11 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
         citizenship_number: fMap.citizenship_number || null,
         address: vals.address || null,
         guardian:
-          !isEdit && category === 'student' && fMap.guardian_name
+          category === 'student' && fMap.guardian_name
             ? {
                 full_name_en: fMap.guardian_name,
                 phone: fMap.guardian_mobile || null,
-                relationship: 'guardian',
+                relationship: fMap.guardian_relation || 'guardian',
                 portal_access_enabled: false,
               }
             : null,
@@ -279,6 +286,7 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
       department_type_id: ip?.department_type_id || stf?.department_type_id || undefined,
       employment_type: ip?.employment_type || stf?.employment_type || 'full_time',
       program_id: enroll?.program_id || undefined,
+      academic_session_id: enroll?.academic_session_id || undefined,
       intake_id: enroll?.intake_id || undefined,
       batch_id: enroll?.batch_id || undefined,
       section_id: enroll?.section_id || undefined,
@@ -298,6 +306,7 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
         full_name_en: p.full_name_en || '',
         full_name_np: p.full_name_np || '',
         gender: p.gender || undefined,
+        dob: p.dob_ad || p.dob_bs ? { ad: p.dob_ad || undefined, bs: p.dob_bs || undefined } : undefined,
         dob_ad: p.dob_ad || p.dob_bs ? { ad: p.dob_ad || undefined, bs: p.dob_bs || undefined } : undefined,
         date_of_birth: p.dob_ad || p.dob_bs ? { ad: p.dob_ad || undefined, bs: p.dob_bs || undefined } : undefined,
         mobile_number: p.primary_phone || '',
@@ -306,7 +315,8 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
         iemis_number: sp?.iemis_id || '',
         citizenship_number: p.citizenship_number || '',
         guardian_name: primaryGuardian?.full_name_en || '',
-        guardian_mobile: primaryGuardian?.primary_phone || '',
+        guardian_mobile: primaryGuardian?.phone || primaryGuardian?.primary_phone || '',
+        guardian_relation: primaryGuardian?.relationship || 'guardian',
       },
     });
   }, [isEdit, existingPersonQuery.data, category, form]);
@@ -314,7 +324,10 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
   const activeVersion = formSchemaQuery.data?.active_version;
   const sections: any[] = activeVersion?.sections || [];
   const fields: any[] = (activeVersion?.fields || []).filter(
-    (f: any) => f.status === 'active' && !['file', 'image'].includes(f.field_type)
+    (f: any) =>
+      f.status === 'active' &&
+      !['file', 'image'].includes(f.field_type) &&
+      !(category !== 'student' && f.field_key === 'employment_type')
   );
   const ungroupedFields = fields.filter((f: any) => !f.section_id);
   const designations = (typesQuery.data || []).filter((t: any) => t.category === 'designation' && t.is_active);
@@ -326,7 +339,24 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
         {f.label_en} {f.label_np ? <Typography.Text type="secondary">({f.label_np})</Typography.Text> : null}
       </span>
     );
-    const rules = f.is_required ? [{ required: true, message: `${f.label_en} is required` }] : undefined;
+    const isPhoneField = f.field_type === 'phone' || f.field_key === 'mobile_number' || f.field_key === 'guardian_mobile';
+    const rules: any[] = [];
+    if (f.is_required) {
+      rules.push({ required: true, message: `${f.label_en} is required` });
+    }
+    if (isPhoneField) {
+      rules.push({
+        validator: (_: any, value: any) => {
+          if (!value || !String(value).trim()) return Promise.resolve();
+          const str = String(value).trim();
+          const digits = str.replace(/\D/g, '');
+          if (!/^[+\d\s\-()]+$/.test(str) || digits.length < 7 || digits.length > 15) {
+            return Promise.reject(new Error('Enter a valid phone number (7–15 digits)'));
+          }
+          return Promise.resolve();
+        },
+      });
+    }
 
     if (f.field_type === 'nepal_address') {
       return (
@@ -525,6 +555,13 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
                   />
                 </Form.Item>
               </Col>
+              {!isAdmission && (
+                <Col xs={24} md={8}>
+                  <Form.Item name="roll_number" label="Roll Number">
+                    <Input placeholder="Auto-generated if left blank" />
+                  </Form.Item>
+                </Col>
+              )}
               {(() => {
                 const selectedBatch = (programsQuery.data || [])
                   .find((p: any) => p.id === selectedProgramId)
@@ -589,43 +626,92 @@ export const TenantPersonCreatePage: React.FC<Props> = ({ category, isAdmission 
         </Row>
       ),
     },
-    ...sections
-      .map((sec: any) => {
-        const secFields = fields.filter((f: any) => f.section_id === sec.id);
-        if (secFields.length === 0) return null;
-        return {
-          key: `sec-${sec.id}`,
-          title: sec.name,
-          fieldNames: secFields.map((f: any) =>
-            f.field_type === 'nepal_address' ? ['address', 'province_id'] : ['fields', f.field_key]
-          ),
-          cardTitle: (
-            <span>
-              {sec.name}{' '}
-              {sec.name_np ? <Typography.Text type="secondary">({sec.name_np})</Typography.Text> : null}
-            </span>
-          ),
-          content: <Row gutter={16}>{secFields.map(renderFieldInput)}</Row>,
+    ...(() => {
+      if (category === 'student' || isAdmission) {
+        const byCode = (codes: string[]) => {
+          const matchingSecs = sections.filter((s: any) => codes.includes(s.code));
+          const secIds = new Set(matchingSecs.map((s: any) => s.id));
+          return fields.filter((f: any) => secIds.has(f.section_id));
         };
-      })
-      .filter(Boolean) as Array<{
+        const knownCodes = ['basic_info', 'contact_info', 'address', 'guardian', 'academic'];
+        const extraSecIds = new Set(sections.filter((s: any) => !knownCodes.includes(s.code)).map((s: any) => s.id));
+        const step2Fields = byCode(['basic_info', 'contact_info']);
+        const step3Fields = byCode(['address', 'guardian']);
+        const step4Fields = [...byCode(['academic']), ...fields.filter((f: any) => extraSecIds.has(f.section_id)), ...ungroupedFields];
+
+        return [
+          step2Fields.length > 0 && {
+            key: 'personal-contact',
+            title: 'Personal & Contact',
+            fieldNames: step2Fields.map((f: any) => ['fields', f.field_key]),
+            cardTitle: 'Personal & Contact Information',
+            content: <Row gutter={16}>{step2Fields.map(renderFieldInput)}</Row>,
+          },
+          step3Fields.length > 0 && {
+            key: 'address-guardian',
+            title: 'Address & Guardian',
+            fieldNames: step3Fields.map((f: any) =>
+              f.field_type === 'nepal_address' ? ['address', 'province_id'] : ['fields', f.field_key]
+            ),
+            cardTitle: 'Address & Guardian Information',
+            content: <Row gutter={16}>{step3Fields.map(renderFieldInput)}</Row>,
+          },
+          step4Fields.length > 0 && {
+            key: 'academic-extra',
+            title: 'Academic & Other',
+            fieldNames: step4Fields.map((f: any) => ['fields', f.field_key]),
+            cardTitle: 'Academic Background & Additional Info',
+            content: <Row gutter={16}>{step4Fields.map(renderFieldInput)}</Row>,
+          },
+        ].filter(Boolean) as Array<{
+          key: string;
+          title: string;
+          fieldNames: any[];
+          cardTitle: React.ReactNode;
+          content: React.ReactNode;
+        }>;
+      }
+
+      return [
+        ...sections
+          .map((sec: any) => {
+            const secFields = fields.filter((f: any) => f.section_id === sec.id);
+            if (secFields.length === 0) return null;
+            return {
+              key: `sec-${sec.id}`,
+              title: sec.name,
+              fieldNames: secFields.map((f: any) =>
+                f.field_type === 'nepal_address' ? ['address', 'province_id'] : ['fields', f.field_key]
+              ),
+              cardTitle: (
+                <span>
+                  {sec.name}{' '}
+                  {sec.name_np ? <Typography.Text type="secondary">({sec.name_np})</Typography.Text> : null}
+                </span>
+              ),
+              content: <Row gutter={16}>{secFields.map(renderFieldInput)}</Row>,
+            };
+          })
+          .filter(Boolean),
+        ...(ungroupedFields.length > 0
+          ? [
+              {
+                key: 'additional',
+                title: 'Additional Info',
+                fieldNames: ungroupedFields.map((f: any) => ['fields', f.field_key]),
+                cardTitle: 'Additional Information',
+                content: <Row gutter={16}>{ungroupedFields.map(renderFieldInput)}</Row>,
+              },
+            ]
+          : []),
+      ] as Array<{
         key: string;
         title: string;
         fieldNames: any[];
         cardTitle: React.ReactNode;
         content: React.ReactNode;
-      }>,
-    ...(ungroupedFields.length > 0
-      ? [
-          {
-            key: 'additional',
-            title: 'Additional Info',
-            fieldNames: ungroupedFields.map((f: any) => ['fields', f.field_key]),
-            cardTitle: 'Additional Information',
-            content: <Row gutter={16}>{ungroupedFields.map(renderFieldInput)}</Row>,
-          },
-        ]
-      : []),
+      }>;
+    })(),
   ];
 
   const isLastStep = currentStep >= wizardSteps.length - 1;

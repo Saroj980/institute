@@ -4,6 +4,7 @@ import {
   BankOutlined,
   DeleteOutlined,
   EyeOutlined,
+  FileTextOutlined,
   GlobalOutlined,
   PlusOutlined,
   UploadOutlined,
@@ -30,6 +31,7 @@ import {
 import dayjs from 'dayjs';
 import { tenantClient } from '../../shared/api/tenantClient';
 import { AnimatedCard, AnimatedPage, formatBsCompact, notify } from '../../widgets';
+import { ExamTypesSettingsManager } from './ExamTypesSettingsManager';
 import { TypesHierarchyManager } from './TypesHierarchyManager';
 
 export const TenantSettingsPage: React.FC = () => {
@@ -148,6 +150,7 @@ export const TenantSettingsPage: React.FC = () => {
 
       <AnimatedCard>
         <Tabs
+          tabPosition="left"
           items={[
             {
               key: 'profile',
@@ -447,6 +450,15 @@ export const TenantSettingsPage: React.FC = () => {
                 </span>
               ),
               children: <TypesHierarchyManager />,
+            },
+            {
+              key: 'exam-types',
+              label: (
+                <span>
+                  <FileTextOutlined /> Exam Types
+                </span>
+              ),
+              children: <ExamTypesSettingsManager />,
             },
           ]}
         />

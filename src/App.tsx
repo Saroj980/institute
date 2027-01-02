@@ -7,7 +7,6 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './design-system/AppShell';
 import { bblearnTheme } from './design-system/theme';
 import { NotifyContainer, PageTransitionLoader } from './widgets';
-import { LoginPage } from './features/auth/LoginPage';
 import { TenantLoginPage } from './features/auth/TenantLoginPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { TenantDatabasesPage } from './features/databases/TenantDatabasesPage';
@@ -59,7 +58,15 @@ import { PlatformUsersPage } from './features/users/PlatformUsersPage';
 import { AuthProvider, useAuth } from './shared/auth/AuthContext';
 import { TenantAuthProvider, useTenantAuth } from './shared/auth/TenantAuthContext';
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 60_000,
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
 
 const SuperAdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -73,7 +80,7 @@ const SuperAdminLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   }
 
   if (!user) {
-    return <Navigate to="/super-admin/login" replace />;
+    return <Navigate to="/login" replace />;
   }
 
   return <AppShell>{children}</AppShell>;
@@ -348,6 +355,14 @@ export function App() {
                   }
                 />
                 <Route
+                  path="/app/module/shifts"
+                  element={
+                    <TenantProtectedRoute>
+                      <TenantAcademicsPage defaultTab="sections" />
+                    </TenantProtectedRoute>
+                  }
+                />
+                <Route
                   path="/app/module/academic-sessions"
                   element={
                     <TenantProtectedRoute>
@@ -589,7 +604,7 @@ export function App() {
                 />
 
                 {/* Super Admin Control Panel Auth & Workspace */}
-                <Route path="/super-admin/login" element={<LoginPage />} />
+                <Route path="/super-admin/login" element={<Navigate to="/login" replace />} />
                 <Route
                   path="/super-admin"
                   element={

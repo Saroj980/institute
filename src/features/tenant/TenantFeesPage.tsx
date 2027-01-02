@@ -57,6 +57,7 @@ export const TenantFeesPage: React.FC<{ defaultTab?: 'setup' | 'assignments'; de
   const [structModalOpen, setStructModalOpen] = useState(false);
   const [appendModalOpen, setAppendModalOpen] = useState(false);
   const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [editingAssignment, setEditingAssignment] = useState<any | null>(null);
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
 
   const [typeForm] = Form.useForm();
@@ -155,14 +156,39 @@ export const TenantFeesPage: React.FC<{ defaultTab?: 'setup' | 'assignments'; de
   });
 
   const assignFeeMutation = useMutation({
-    mutationFn: async (vals: any) => (await tenantClient.post('/tenant/fees/assignments', vals)).data,
+    mutationFn: async (vals: any) => {
+      if (editingAssignment) {
+        return (await tenantClient.put(`/tenant/fees/assignments/${editingAssignment.id}`, vals)).data;
+      }
+      return (await tenantClient.post('/tenant/fees/assignments', vals)).data;
+    },
     onSuccess: (res) => {
       notify.fromApiResponse(res);
       setAssignModalOpen(false);
+      setEditingAssignment(null);
       assignForm.resetFields();
       queryClient.invalidateQueries({ queryKey: ['tenant-fee-assignments'] });
     },
     onError: (err: any) => notify.error('Assign Error', err?.response?.data?.message || 'Unable to assign fee'),
+  });
+
+  const markPaidMutation = useMutation({
+    mutationFn: async (id: number) =>
+      (await tenantClient.put(`/tenant/fees/assignments/${id}`, { status: 'paid' })).data,
+    onSuccess: (res) => {
+      notify.fromApiResponse(res);
+      queryClient.invalidateQueries({ queryKey: ['tenant-fee-assignments'] });
+    },
+    onError: (err: any) => notify.error('Payment Error', err?.response?.data?.message || 'Unable to mark as paid'),
+  });
+
+  const deleteAssignmentMutation = useMutation({
+    mutationFn: async (id: number) => (await tenantClient.delete(`/tenant/fees/assignments/${id}`)).data,
+    onSuccess: (res) => {
+      notify.fromApiResponse(res);
+      queryClient.invalidateQueries({ queryKey: ['tenant-fee-assignments'] });
+    },
+    onError: (err: any) => notify.error('Delete Error', err?.response?.data?.message || 'Unable to delete assignment'),
   });
 
   const bulkAssignMutation = useMutation({
@@ -414,6 +440,7 @@ export const TenantFeesPage: React.FC<{ defaultTab?: 'setup' | 'assignments'; de
                       type="primary"
                       icon={<PlusOutlined />}
                       onClick={() => {
+                        setEditingAssignment(null);
                         assignForm.resetFields();
                         assignForm.setFieldsValue({
                           student_profile_id: students[0]?.student_profile_id,
@@ -469,6 +496,51 @@ export const TenantFeesPage: React.FC<{ defaultTab?: 'setup' | 'assignments'; de
                     },
                     { title: 'Net Payable', dataIndex: 'net_amount', render: (v: number) => <strong>NPR {Number(v).toLocaleString()}</strong> },
                     { title: 'Status', dataIndex: 'status', render: (s: string) => <StatusBadge status={s} /> },
+                    {
+                      title: 'Actions',
+                      align: 'right',
+                      render: (_: any, r: any) => (
+                        <Space size={4}>
+                          {r.status !== 'paid' && (
+                            <Button
+                              size="small"
+                              type="primary"
+                              ghost
+                              loading={markPaidMutation.isPending}
+                              onClick={() => markPaidMutation.mutate(r.id)}
+                            >
+                              Mark Paid
+                            </Button>
+                          )}
+                          <Button
+                            size="small"
+                            icon={<EditOutlined />}
+                            onClick={() => {
+                              setEditingAssignment(r);
+                              assignForm.setFieldsValue({
+                                student_profile_id: r.student_profile_id,
+                                fee_type_id: r.fee_type_id,
+                                academic_session_id: r.academic_session_id || undefined,
+                                billing_cycle: r.billing_cycle,
+                                base_amount: Number(r.base_amount),
+                                discount_amount: Number(r.discount_amount || 0),
+                                discount_reason: r.discount_reason || '',
+                                status: r.status,
+                              });
+                              setAssignModalOpen(true);
+                            }}
+                          />
+                          <Popconfirm
+                            title="Delete this fee assignment?"
+                            okText="Delete"
+                            okButtonProps={{ danger: true }}
+                            onConfirm={() => deleteAssignmentMutation.mutate(r.id)}
+                          >
+                            <Button size="small" danger icon={<DeleteOutlined />} />
+                          </Popconfirm>
+                        </Space>
+                      ),
+                    },
                   ]}
                 />
               </AnimatedCard>
@@ -641,9 +713,12 @@ export const TenantFeesPage: React.FC<{ defaultTab?: 'setup' | 'assignments'; de
 
       {/* Assign Student Fee Modal */}
       <Modal
-        title="Assign Fee / Scholarship to Student"
+        title={editingAssignment ? 'Correct / Update Assigned Fee' : 'Assign Fee / Scholarship to Student'}
         open={assignModalOpen}
-        onCancel={() => setAssignModalOpen(false)}
+        onCancel={() => {
+          setAssignModalOpen(false);
+          setEditingAssignment(null);
+        }}
         onOk={() => assignForm.submit()}
         confirmLoading={assignFeeMutation.isPending}
       >
@@ -691,10 +766,40 @@ export const TenantFeesPage: React.FC<{ defaultTab?: 'setup' | 'assignments'; de
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="discount_amount" label="Scholarship / Discount (NPR)">
+              <Form.Item
+                name="discount_amount"
+                label="Scholarship / Discount (NPR)"
+                dependencies={['base_amount']}
+                rules={[
+                  ({ getFieldValue }) => ({
+                    validator(_, value) {
+                      const base = Number(getFieldValue('base_amount') || 0);
+                      const disc = Number(value || 0);
+                      if (disc > base) {
+                        return Promise.reject(new Error(`Discount cannot exceed base amount (NPR ${base})`));
+                      }
+                      return Promise.resolve();
+                    },
+                  }),
+                ]}
+              >
                 <InputNumber min={0} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
+            {editingAssignment && (
+              <Col span={12}>
+                <Form.Item name="status" label="Status">
+                  <Select
+                    options={[
+                      { value: 'assigned', label: 'Assigned' },
+                      { value: 'invoiced', label: 'Invoiced' },
+                      { value: 'paid', label: 'Paid' },
+                      { value: 'waived', label: 'Waived' },
+                    ]}
+                  />
+                </Form.Item>
+              </Col>
+            )}
           </Row>
           <Form.Item name="discount_reason" label="Scholarship / Discount Reason">
             <Input placeholder="e.g. Merit 50% Scholarship" />
